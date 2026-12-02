@@ -3921,6 +3921,9 @@ UINT                 old_priority;
 
         /* Set the receive callback. */
         nx_tcp_socket_receive_notify(&client_ptr -> nxd_mqtt_client_socket, _nxd_mqtt_receive_callback);
+
+        /* Process data that arrived after CONNACK, before the callback was set. */
+        _nxd_mqtt_receive_callback(&client_ptr -> nxd_mqtt_client_socket);
     }
 
     return(status);
