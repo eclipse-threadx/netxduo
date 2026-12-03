@@ -949,6 +949,7 @@ set(snmp_test_cases
     ${SOURCE_DIR}/snmp_test/netx_snmp_v3_encrypt_pdu_buffer_overwrite_test.c
     ${SOURCE_DIR}/snmp_test/netx_snmp_v3_encrypt_pdu_padding_buffer_overwrite_test.c
     ${SOURCE_DIR}/snmp_test/netx_snmp_v3_object_id_buffer_overwrite_test.c
+    ${SOURCE_DIR}/snmp_test/netx_snmp_v3_user_name_bounds_test.c
     ${SOURCE_DIR}/snmp_test/netx_snmp_setget_integers_test.c
     ${SOURCE_DIR}/snmp_test/netx_snmp_setget_octet_strings_test.c
     ${SOURCE_DIR}/snmp_test/netx_snmp_setget_ip_address_test.c
