@@ -209,6 +209,7 @@ set(http_test_cases
     ${SOURCE_DIR}/http_test/netx_http_status_404_test.c
     ${SOURCE_DIR}/http_test/netx_http_basic_test.c
     ${SOURCE_DIR}/http_test/netx_http_basic_authenticate_test.c
+    ${SOURCE_DIR}/http_test/netx_http_basic_authenticate_decode_fail_test.c
     ${SOURCE_DIR}/http_test/netx_http_get_content_length_test.c
     ${SOURCE_DIR}/http_test/netx_http_request_in_multiple_packets_test.c
     ${SOURCE_DIR}/http_test/netx_http_head_basic_test.c

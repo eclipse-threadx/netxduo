@@ -62,6 +62,7 @@ set(web_test_cases
     ${SOURCE_DIR}/web_test/netx_web_certifiacte_verify_test.c
     ${SOURCE_DIR}/web_test/netx_web_client_rst_test.c
     ${SOURCE_DIR}/web_test/netx_web_basic_authenticate_empty_test.c
+    ${SOURCE_DIR}/web_test/netx_web_basic_authenticate_decode_fail_test.c
     ${SOURCE_DIR}/web_test/netx_web_digest_authenticate_timeout_test.c)
 
 set(test_utility_files
