@@ -28,6 +28,7 @@ set(mqtt_test_cases
     ${SOURCE_DIR}/mqtt_test/netx_mqtt_connect_with_auth_will_test.c
     ${SOURCE_DIR}/mqtt_test/netx_mqtt_keepalive_test.c
     ${SOURCE_DIR}/mqtt_test/netx_mqtt_keepalive_timeout_test.c
+    ${SOURCE_DIR}/mqtt_test/netx_mqtt_keepalive_late_timer_test.c
     ${SOURCE_DIR}/mqtt_test/netx_mqtt_multiple_receive_test.c
     ${SOURCE_DIR}/mqtt_test/netx_mqtt_remaining_length_test.c
     ${SOURCE_DIR}/mqtt_test/netx_mqtt_publish_non_zero_packet_id_test.c
