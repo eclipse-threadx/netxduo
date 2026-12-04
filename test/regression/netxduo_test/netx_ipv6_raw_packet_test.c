@@ -23,6 +23,7 @@ extern void    test_control_return(UINT status);
 #include   "nx_ipv6.h"
 
 #define     DEMO_STACK_SIZE         2048
+#define     RAW_MULTICAST_GROUP_ID  0x00001048UL
 
 
 /* Define the ThreadX and NetX object control blocks...  */
@@ -41,12 +42,19 @@ static ULONG                   error_counter;
 static ULONG                   raw_source[4];
 static ULONG                   raw_source_seen;
 static ULONG                   raw_source_mismatch;
+static ULONG                   raw_multicast_source;
+static UINT                    raw_multicast_interface;
+static UINT                    raw_multicast_seen;
 
 /* Define thread prototypes.  */
 
 static void    ntest_0_entry(ULONG thread_input);
 static void    ntest_1_entry(ULONG thread_input);
 static UINT    raw_packet_process(NX_IP *ip_ptr, NX_PACKET *packet_ptr, UINT *operation_ptr, UINT *delay_ptr);
+static VOID    raw_multicast_driver(NX_IP_DRIVER *driver_req);
+#if (NX_MAX_PHYSICAL_INTERFACES > 1) && (NX_MAX_IPV6_ADDRESSES >= 3)
+static VOID    raw_multicast_test(UINT secondary_index);
+#endif
 extern void    _nx_ram_network_driver_1500(struct NX_IP_DRIVER_STRUCT *driver_req);
 extern UINT    (*advanced_packet_process_callback)(NX_IP *ip_ptr, NX_PACKET *packet_ptr, UINT *operation_ptr, UINT *delay_ptr);
 
@@ -102,11 +110,18 @@ UINT    status;
     if (status != NX_SUCCESS)
         error_counter++;
 
-    status = nx_ip_create(&ip_1, "NetX IP Instance 1", IP_ADDRESS(1, 2, 3, 10), 0xFFFFFF00UL, &pool_0, _nx_ram_network_driver_1500,
+    status = nx_ip_create(&ip_1, "NetX IP Instance 1", IP_ADDRESS(1, 2, 3, 10), 0xFFFFFF00UL, &pool_0, raw_multicast_driver,
                     pointer, 2048, 1);
     pointer = pointer + 2048;
     if (status != NX_SUCCESS)
         error_counter++;
+
+#if (NX_MAX_PHYSICAL_INTERFACES > 1) && (NX_MAX_IPV6_ADDRESSES >= 3)
+    status = nx_ip_interface_attach(&ip_1, "Secondary interface", IP_ADDRESS(2, 3, 4, 10),
+                                    0xFFFFFF00UL, raw_multicast_driver);
+    if (status != NX_SUCCESS)
+        error_counter++;
+#endif
 
 #ifndef NX_DISABLE_IPV4
     /* Enable ARP and supply ARP cache memory for IP Instance 0.  */
@@ -289,6 +304,10 @@ NXD_ADDRESS dest_addr;
 NX_PACKET   *sent_packet;
 NX_IPV6_HEADER *ipv6_header;
 ULONG       source[4];
+#if (NX_MAX_PHYSICAL_INTERFACES > 1) && (NX_MAX_IPV6_ADDRESSES >= 3)
+NXD_ADDRESS secondary_address;
+UINT        secondary_index = NX_MAX_IPV6_ADDRESSES;
+#endif
 
 
     status = nxd_ipv6_address_set(&ip_1, 0, &ipv6_addr_wrong, 64, NX_NULL);
@@ -298,6 +317,14 @@ ULONG       source[4];
     status = nxd_ipv6_address_set(&ip_1, 0, &ipv6_addr_1, 64, NX_NULL);
     if(status != NX_SUCCESS)
         error_counter++;
+
+#if (NX_MAX_PHYSICAL_INTERFACES > 1) && (NX_MAX_IPV6_ADDRESSES >= 3)
+    secondary_address = ipv6_addr_1;
+    secondary_address.nxd_ip_address.v6[0] = 0x50010000UL;
+    status = nxd_ipv6_address_set(&ip_1, 1, &secondary_address, 64, &secondary_index);
+    if (status != NX_SUCCESS)
+        error_counter++;
+#endif
 
     /* DAD */
     tx_thread_sleep(5 * NX_IP_PERIODIC_RATE);
@@ -482,6 +509,11 @@ ULONG       source[4];
         error_counter++;
     }
 
+#if (NX_MAX_PHYSICAL_INTERFACES > 1) && (NX_MAX_IPV6_ADDRESSES >= 3)
+    if (secondary_index < NX_MAX_IPV6_ADDRESSES)
+        raw_multicast_test(secondary_index);
+#endif
+
     status =  nx_ip_raw_packet_disable(&ip_0);
 
     /* Check status.  */
@@ -517,6 +549,98 @@ ULONG           word_1;
 
     return(NX_TRUE);
 }
+
+/* Record the test multicast packets at the outgoing driver's entry point.  */
+static VOID raw_multicast_driver(NX_IP_DRIVER *driver_req)
+{
+NX_IPV6_HEADER header;
+
+    if ((driver_req -> nx_ip_driver_command == NX_LINK_PACKET_SEND) &&
+        (driver_req -> nx_ip_driver_physical_address_msw == 0x00003333UL) &&
+        (driver_req -> nx_ip_driver_physical_address_lsw == RAW_MULTICAST_GROUP_ID))
+    {
+        memcpy(&header, driver_req -> nx_ip_driver_packet -> nx_packet_ip_header, sizeof(header));
+        NX_CHANGE_ULONG_ENDIAN(header.nx_ip_header_word_1);
+
+        if (((header.nx_ip_header_word_1 >> 8) & 0xFFUL) == (NX_IP_RAW >> 16))
+        {
+            raw_multicast_source = header.nx_ip_header_source_ip[0];
+            NX_CHANGE_ULONG_ENDIAN(raw_multicast_source);
+            raw_multicast_interface = driver_req -> nx_ip_driver_interface -> nx_interface_index;
+            raw_multicast_seen++;
+            nx_packet_transmit_release(driver_req -> nx_ip_driver_packet);
+            driver_req -> nx_ip_driver_status = NX_SUCCESS;
+            return;
+        }
+    }
+
+    _nx_ram_network_driver_1500(driver_req);
+}
+
+#if (NX_MAX_PHYSICAL_INTERFACES > 1) && (NX_MAX_IPV6_ADDRESSES >= 3)
+/* Verify the default and explicitly selected multicast source and interface.  */
+static VOID raw_multicast_test(UINT secondary_index)
+{
+NXD_ADDRESS destination;
+NX_PACKET  *packet;
+ULONG       expected_source;
+UINT        expected_interface;
+UINT        status;
+
+    destination.nxd_ip_version = NX_IP_VERSION_V6;
+    destination.nxd_ip_address.v6[0] = 0xFF150000UL;
+    destination.nxd_ip_address.v6[1] = 0;
+    destination.nxd_ip_address.v6[2] = 0;
+    destination.nxd_ip_address.v6[3] = RAW_MULTICAST_GROUP_ID;
+
+#ifdef NX_ENABLE_IPV6_MULTICAST
+    /* Receiving the group on interface 1 must not change the default send.  */
+    status = nxd_ipv6_multicast_interface_join(&ip_1, &destination, 1);
+    if (status != NX_SUCCESS)
+    {
+        printf("\nRaw IPv6 multicast join status: %u\n", status);
+        error_counter++;
+        return;
+    }
+#endif
+
+    raw_multicast_seen = 0;
+    for (expected_interface = 0; expected_interface < 2; expected_interface++)
+    {
+        status = nx_packet_allocate(&pool_0, &packet, NX_UDP_PACKET, NX_IP_PERIODIC_RATE);
+        if (status != NX_SUCCESS)
+        {
+            error_counter++;
+            return;
+        }
+
+        if (expected_interface == 0)
+        {
+            expected_source = ipv6_addr_wrong.nxd_ip_address.v6[0];
+            status = nxd_ip_raw_packet_send(&ip_1, packet, &destination,
+                                            NX_IP_RAW >> 16, 0x80, NX_IP_NORMAL);
+        }
+        else
+        {
+            expected_source = ip_1.nx_ipv6_address[secondary_index].nxd_ipv6_address[0];
+            status = nxd_ip_raw_packet_source_send(&ip_1, packet, &destination, secondary_index,
+                                                   NX_IP_RAW >> 16, 0x80, NX_IP_NORMAL);
+        }
+
+        if (status != NX_SUCCESS)
+            nx_packet_release(packet);
+
+        if ((status != NX_SUCCESS) || (raw_multicast_seen != expected_interface + 1) ||
+            (raw_multicast_interface != expected_interface) || (raw_multicast_source != expected_source))
+        {
+            printf("\nRaw IPv6 multicast: status=%u sent=%u interface=%u expected=%u source=%08lx expected=%08lx\n",
+                   status, raw_multicast_seen, raw_multicast_interface, expected_interface,
+                   raw_multicast_source, expected_source);
+            error_counter++;
+        }
+    }
+}
+#endif
 #else
 
 #ifdef CTEST

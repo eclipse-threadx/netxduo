@@ -46,7 +46,8 @@
 /*  DESCRIPTION                                                           */
 /*                                                                        */
 /*    This function sends a raw IP packet to the specified destination.   */
-/*    IPv6 selects a source address appropriate for the destination.      */
+/*    IPv6 unicast selects a source address for the destination.          */
+/*    IPv6 multicast uses source address slot 0.                           */
 /*                                                                        */
 /*  INPUT                                                                 */
 /*                                                                        */
@@ -83,7 +84,9 @@ NXD_IPV6_ADDRESS *source_address;
 #endif /* FEATURE_NX_IPV6 */
 
 #ifdef FEATURE_NX_IPV6
-    if (destination_ip -> nxd_ip_version == NX_IP_VERSION_V6)
+    /* Keep the default source slot for IPv6 multicast (FF00::/8).  */
+    if ((destination_ip -> nxd_ip_version == NX_IP_VERSION_V6) &&
+        ((destination_ip -> nxd_ip_address.v6[0] & (ULONG)0xFF000000) != (ULONG)0xFF000000))
     {
         /* Hold the protection mutex from source selection through the send
            so that the selected address cannot be deleted in between.  */
