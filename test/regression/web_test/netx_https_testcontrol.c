@@ -8,6 +8,7 @@
 /*                                                                         */
 /* SPDX-License-Identifier: MIT                                            */
 /***************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 /* This is the test control routine the NetX TCP/IP stack.  All tests are dispatched from this routine.  */
 
@@ -119,6 +120,7 @@ void netx_web_invalid_release_test_application_define(void *);
 void netx_web_certifiacet_verify_test_application_define(void *);
 void netx_web_client_rst_test_application_define(void *);
 void netx_web_basic_authenticate_empty_test_application_define(void *);
+void netx_web_basic_authenticate_decode_fail_test_application_define(void *);
 void netx_web_digest_authenticate_timeout_test_application_define(void *);
 void test_application_define(void *);
 
@@ -183,6 +185,7 @@ TEST_ENTRY  test_control_tests[] =
     {netx_web_certifiacet_verify_test_application_define, TEST_TIMEOUT_LOW},
     {netx_web_client_rst_test_application_define, TEST_TIMEOUT_LOW},
     {netx_web_basic_authenticate_empty_test_application_define, TEST_TIMEOUT_LOW},
+    {netx_web_basic_authenticate_decode_fail_test_application_define, TEST_TIMEOUT_LOW},
     {netx_web_digest_authenticate_timeout_test_application_define, TEST_TIMEOUT_LOW},
 
     /* Not support.  */
