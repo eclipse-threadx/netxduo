@@ -18792,6 +18792,13 @@ INT         buffer_length;
         response_length = 4; 
 
     }
+    else
+    {
+        //NOTE: response_length must be set even if encrypt_message==NX_FALSE
+        //      otherwise the last response_length is taken.
+        //      set to 4 to have a sequence and a two-bytes size
+        response_length = 4;
+    }
 
     /* Now we can process the request type pointer */
     while (temp_ptr < packet_ptr -> nx_packet_append_ptr)
@@ -19795,7 +19802,8 @@ INT         buffer_length;
     _nx_snmp_utility_sequence_set(response_security_ptr, response_security_length, response_packet_ptr -> nx_packet_data_end);
     if (encrypt_message == NX_FALSE)
     {
-        _nx_snmp_utility_sequence_set_1byte(response_pdu_ptr, response_pdu_length, response_packet_ptr -> nx_packet_data_end);
+        //NOTE : use a two-bytes sequence by default
+        _nx_snmp_utility_sequence_set(response_pdu_ptr, response_pdu_length, response_packet_ptr -> nx_packet_data_end);
     }
     _nx_snmp_utility_sequence_set(response_variable_list_ptr, response_variable_list_length, response_packet_ptr -> nx_packet_data_end);
     _nx_snmp_utility_request_type_set_multibyte(response_type_ptr, NX_SNMP_ANS1_GET_RESPONSE, response_type_length, response_packet_ptr -> nx_packet_data_end);
