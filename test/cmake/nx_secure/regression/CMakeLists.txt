@@ -10,6 +10,7 @@ get_filename_component(SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/../../../regression
 
 set(nx_secure_test_cases
     ${SOURCE_DIR}/nx_secure_test/nx_secure_tls_session_receive_coverage_test.c
+    ${SOURCE_DIR}/nx_secure_test/nx_secure_tls_1_3_post_handshake_packet_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_tls_send_record_coverage_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_tls_send_record_key_clear_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_tls_client_handshake_coverage_test.c
@@ -103,6 +104,8 @@ set(nx_secure_test_cases
     ${SOURCE_DIR}/nx_secure_test/nx_secure_dtls_multiple_sessions_ecjpake_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_dtls_multiple_ip_address_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_dtls_no_free_sessions_test.c
+    ${SOURCE_DIR}/nx_secure_test/nx_secure_dtls_stateless_cookie_test.c
+    ${SOURCE_DIR}/nx_secure_test/nx_secure_dtls_session_cookie_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_dtls_concurrent_sessions_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_dtls_concurrent_sessions_retransmit_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_dtls_abort_waiting_test.c
@@ -127,6 +130,7 @@ set(nx_secure_test_cases
     ${SOURCE_DIR}/nx_secure_test/nx_secure_tls_no_remote_certs_allocated_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_tls_partial_remote_certs_allocated_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_tls_process_certificate_verify_test.c
+    ${SOURCE_DIR}/nx_secure_test/nx_secure_tls_legacy_ecdsa_certificate_verify_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_tls_certificate_verify_concurrency_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_tls_process_changecipherspec_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_tls_process_certificate_request_test.c
@@ -149,6 +153,7 @@ set(nx_secure_test_cases
     ${SOURCE_DIR}/nx_secure_test/nx_secure_tls_1_3_certverify_transcript_hash_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_x509_oversized_rsa_key_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_x509_asn1_zero_length_test.c
+    ${SOURCE_DIR}/nx_secure_test/nx_secure_client_handshake_message_bounds_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_tls_1_3_rsa_client_auth_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_tls_1_3_certificate_context_length_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_tls_1_3_certificate_extensions_length_test.c
