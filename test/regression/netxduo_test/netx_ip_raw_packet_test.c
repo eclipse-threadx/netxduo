@@ -15,6 +15,7 @@
 
 #include   "tx_api.h"
 #include   "nx_api.h"
+#include   "nx_ip.h"
 #include   "nx_tcp.h"
 #include   "nx_udp.h"
 
@@ -139,6 +140,9 @@ ULONG       ip_total_fragments_received;
 NX_PACKET   *my_packet;
 NXD_ADDRESS unreachable;
 ULONG       held_packets_available;
+#if NX_MAX_PHYSICAL_INTERFACES > 1
+NX_IPV4_HEADER fallback_header;
+#endif
 
     
     /* Print out test information banner.  */
@@ -653,6 +657,17 @@ ULONG       held_packets_available;
         printf("ERROR! Fallback receive status=%u\n", status);
         test_control_return(1);
     }
+
+    memcpy(&fallback_header, my_packet -> nx_packet_ip_header, sizeof(fallback_header));
+    if ((fallback_header.nx_ip_header_source_ip != ip_0.nx_ip_interface[0].nx_interface_ip_address) ||
+        (my_packet -> nx_packet_address.nx_packet_interface_ptr != &ip_0.nx_ip_interface[1]))
+    {
+        printf("ERROR! Fallback source=%08lx expected=%08lx secondary interface=%u\n",
+               fallback_header.nx_ip_header_source_ip, ip_0.nx_ip_interface[0].nx_interface_ip_address,
+               (UINT)(my_packet -> nx_packet_address.nx_packet_interface_ptr == &ip_0.nx_ip_interface[1]));
+        test_control_return(1);
+    }
+
     status = nx_packet_release(my_packet);
     status += nx_ip_interface_detach(&ip_0, 1);
     status += nx_ip_forwarding_disable(&ip_0);

@@ -57,7 +57,7 @@
 /*    protocol                              Value for the protocol field  */
 /*    ttl                                   Value for ttl or hop limit    */
 /*    tos                                   Value for tos or traffic      */
-/*                                            class and flow label        */
+/*                                            class                       */
 /*                                                                        */
 /*  OUTPUT                                                                */
 /*                                                                        */
@@ -87,13 +87,16 @@ UINT  _nxd_ip_raw_packet_source_send(NX_IP *ip_ptr,
 {
 
 #ifndef NX_DISABLE_IPV4
-ULONG next_hop_address = NX_NULL;
+ULONG         next_hop_address = NX_NULL;
+NX_INTERFACE *fallback_interface;
 #endif /* NX_DISABLE_IPV4  */
 UINT  status = NX_SUCCESS;
 
 #ifdef NX_DISABLE_IPV4
+#ifndef FEATURE_NX_IPV6
     NX_PARAMETER_NOT_USED(ttl);
     NX_PARAMETER_NOT_USED(tos);
+#endif /* FEATURE_NX_IPV6 */
 #endif /* NX_DISABLE_IPV4 */
 
     /* Add debug information. */
@@ -116,10 +119,12 @@ UINT  status = NX_SUCCESS;
                                    &next_hop_address);
         if ((status != NX_SUCCESS) && (ip_ptr -> nx_ip_forward_packet_process != NX_NULL))
         {
-            packet_ptr -> nx_packet_address.nx_packet_interface_ptr = NX_NULL;
+            fallback_interface = NX_NULL;
             status = _nx_ip_route_find(ip_ptr, destination_ip -> nxd_ip_address.v4,
-                                       &packet_ptr -> nx_packet_address.nx_packet_interface_ptr,
-                                       &next_hop_address);
+                                       &fallback_interface, &next_hop_address);
+
+            /* Let the send path build the requested source header before selecting the fallback.  */
+            next_hop_address = 0;
         }
         if (status != NX_SUCCESS)
         {
@@ -141,7 +146,7 @@ UINT  status = NX_SUCCESS;
     {
         packet_ptr -> nx_packet_address.nx_packet_ipv6_address_ptr = &(ip_ptr -> nx_ipv6_address[address_index]);
 
-        status =  _nxd_ipv6_raw_packet_send_internal(ip_ptr, packet_ptr, destination_ip, protocol);
+        status =  _nxd_ipv6_raw_packet_send_internal(ip_ptr, packet_ptr, destination_ip, protocol, ttl, tos);
     }
 #endif /* FEATURE_NX_IPV6 */
 

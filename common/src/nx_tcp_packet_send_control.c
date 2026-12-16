@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+
 // Portions of this file were generated with AI assistance.
 
 
@@ -102,6 +103,19 @@ ULONG          window_size;
 
     /* Setup the IP pointer.  */
     ip_ptr =  socket_ptr -> nx_tcp_socket_ip_ptr;
+
+#ifdef FEATURE_NX_IPV6
+    /* An IPv6 connection cannot send while its source address is not valid: deleted,
+       or IPv6 disabled, until an address is set in that entry again. A deleted entry is
+       detached from its interface, which _nx_ipv6_packet_send asserts never happens.
+       The data path refuses in the same case; a control segment is dropped, as one
+       lost on the link would be.  */
+    if ((socket_ptr -> nx_tcp_socket_connect_ip.nxd_ip_version == NX_IP_VERSION_V6) &&
+        (socket_ptr -> nx_tcp_socket_ipv6_addr -> nxd_ipv6_address_state != NX_IPV6_ADDR_STATE_VALID))
+    {
+        return;
+    }
+#endif /* FEATURE_NX_IPV6 */
 
     if (control_bits & NX_TCP_SYN_BIT)
     {
@@ -342,7 +356,7 @@ ULONG          window_size;
         /* The IPv6 packet interface must be set before sending. Set to the TCP socket outgoing interface. */
         packet_ptr -> nx_packet_address.nx_packet_ipv6_address_ptr = socket_ptr -> nx_tcp_socket_ipv6_addr;
 
-        _nx_ipv6_packet_send(ip_ptr, packet_ptr, NX_PROTOCOL_TCP, packet_ptr -> nx_packet_length, ip_ptr -> nx_ipv6_hop_limit,
+        _nx_ipv6_packet_send(ip_ptr, packet_ptr, NX_PROTOCOL_TCP, packet_ptr -> nx_packet_length, ip_ptr -> nx_ipv6_hop_limit, 0,
                              socket_ptr -> nx_tcp_socket_ipv6_addr -> nxd_ipv6_address,
                              socket_ptr -> nx_tcp_socket_connect_ip.nxd_ip_address.v6);
     }
