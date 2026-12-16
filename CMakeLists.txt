@@ -27,21 +27,6 @@ else()
 endif()
 configure_file(${NX_USER_FILE} ${CUSTOM_INC_DIR}/nx_user.h COPYONLY)
 
-include(CheckCSourceCompiles)
-set(NXD_SAVED_REQUIRED_INCLUDES ${CMAKE_REQUIRED_INCLUDES})
-set(CMAKE_REQUIRED_INCLUDES ${CUSTOM_INC_DIR})
-unset(NXD_USER_DISABLE_PACKET_CHAIN CACHE)
-check_c_source_compiles("#include \"nx_user.h\"
-#ifndef NX_DISABLE_PACKET_CHAIN
-#error Packet chaining is enabled
-#endif
-int main(void) { return 0; }" NXD_USER_DISABLE_PACKET_CHAIN)
-set(CMAKE_REQUIRED_INCLUDES ${NXD_SAVED_REQUIRED_INCLUDES})
-
-if(NXD_DISABLE_PACKET_CHAIN OR NXD_USER_DISABLE_PACKET_CHAIN)
-    set(NXD_NO_PACKET_CHAIN ON)
-endif()
-
 if(NOT DEFINED THREADX_ARCH)
     message(FATAL_ERROR "Error: THREADX_ARCH not defined")
 endif()
@@ -52,13 +37,6 @@ endif()
 # Define our target library and an alias for consumers
 add_library(${PROJECT_NAME})
 add_library("azrtos::${PROJECT_NAME}" ALIAS ${PROJECT_NAME})
-
-if(NXD_NO_PACKET_CHAIN)
-    target_compile_definitions(${PROJECT_NAME} PUBLIC NX_DISABLE_FRAGMENTATION)
-    if(NXD_DISABLE_PACKET_CHAIN AND NOT NXD_USER_DISABLE_PACKET_CHAIN)
-        target_compile_definitions(${PROJECT_NAME} PUBLIC NX_DISABLE_PACKET_CHAIN)
-    endif()
-endif()
 
 # Define any required dependencies between this library and others
 target_link_libraries(${PROJECT_NAME} PUBLIC "azrtos::threadx")
@@ -83,6 +61,71 @@ endif()
 # Then the common files
 add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/common)
 
+target_include_directories(${PROJECT_NAME} PUBLIC ${CUSTOM_INC_DIR})
+target_compile_definitions(${PROJECT_NAME} PUBLIC NX_INCLUDE_USER_DEFINE_FILE)
+
+include(CheckCSourceCompiles)
+include(CMakePushCheckState)
+
+function(nxd_configure_packet_chaining target)
+    cmake_reset_check_state()
+    set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+    set(CMAKE_REQUIRED_QUIET ON)
+    get_property(CMAKE_REQUIRED_INCLUDES TARGET ${target} PROPERTY INCLUDE_DIRECTORIES)
+    get_directory_property(directory_definitions COMPILE_DEFINITIONS)
+    get_property(target_definitions TARGET ${target} PROPERTY COMPILE_DEFINITIONS)
+    get_property(compile_options TARGET ${target} PROPERTY COMPILE_OPTIONS)
+
+    # try_compile can import usage requirements, but not a local build target.
+    add_library(netxduo_config_probe INTERFACE IMPORTED)
+    target_compile_definitions(netxduo_config_probe INTERFACE ${directory_definitions} ${target_definitions})
+    target_compile_options(netxduo_config_probe INTERFACE ${compile_options})
+    set(CMAKE_REQUIRED_LIBRARIES netxduo_config_probe)
+
+    unset(NXD_USER_DISABLE_PACKET_CHAIN CACHE)
+    check_c_source_compiles([=[
+        #include "nx_user.h"
+        #ifndef NX_DISABLE_PACKET_CHAIN
+        #error Packet chaining is enabled
+        #endif
+        int main(void) { return 0; }
+    ]=] NXD_USER_DISABLE_PACKET_CHAIN)
+
+    set(no_packet_chain OFF)
+    set(definitions)
+    if(NXD_DISABLE_PACKET_CHAIN OR NXD_USER_DISABLE_PACKET_CHAIN)
+        set(no_packet_chain ON)
+        if(NOT NXD_USER_DISABLE_PACKET_CHAIN)
+            list(APPEND definitions NX_DISABLE_PACKET_CHAIN)
+            list(APPEND CMAKE_REQUIRED_DEFINITIONS -DNX_DISABLE_PACKET_CHAIN)
+        endif()
+
+        unset(NXD_USER_DISABLE_FRAGMENTATION CACHE)
+        check_c_source_compiles([=[
+            #include "nx_user.h"
+            #ifndef NX_DISABLE_FRAGMENTATION
+            #error IP fragmentation is enabled
+            #endif
+            int main(void) { return 0; }
+        ]=] NXD_USER_DISABLE_FRAGMENTATION)
+        if(NOT NXD_USER_DISABLE_FRAGMENTATION)
+            list(APPEND definitions NX_DISABLE_FRAGMENTATION)
+            list(APPEND CMAKE_REQUIRED_DEFINITIONS -DNX_DISABLE_FRAGMENTATION)
+        endif()
+    endif()
+
+    unset(NXD_USER_CONFIG_COMPILES CACHE)
+    check_c_source_compiles("#include \"nx_user.h\"\nint main(void) { return 0; }" NXD_USER_CONFIG_COMPILES)
+    if(NOT NXD_USER_CONFIG_COMPILES)
+        message(FATAL_ERROR "Could not compile nx_user.h with the NetX Duo build settings. See the CMake configure log.")
+    endif()
+
+    target_compile_definitions(${target} PUBLIC ${definitions})
+    set(NXD_NO_PACKET_CHAIN ${no_packet_chain} PARENT_SCOPE)
+endfunction()
+
+nxd_configure_packet_chaining(${PROJECT_NAME})
+
 # Pick up the apps directory containing the protocol and app-layer components
 if(NXD_ENABLE_ADDONS)
     add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/addons)
@@ -97,12 +140,6 @@ add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/utility)
 
 # Link layer
 add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/tsn)
-
-target_include_directories(${PROJECT_NAME} 
-    PUBLIC 
-    ${CUSTOM_INC_DIR}
-)
-target_compile_definitions(${PROJECT_NAME} PUBLIC "NX_INCLUDE_USER_DEFINE_FILE" )
 
 # Enable a build target that produces a ZIP file of all sources
 set(CPACK_SOURCE_GENERATOR "ZIP")

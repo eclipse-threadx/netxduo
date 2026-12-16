@@ -46,7 +46,8 @@ if(NOT "-DNX_DISABLE_IPV4" IN_LIST ${CMAKE_BUILD_TYPE})
     ${SOURCE_DIR}/demo_netx_auto_ip.c)
 endif()
 if((NOT "-DNX_DISABLE_IPV4" IN_LIST ${CMAKE_BUILD_TYPE})
-    AND NOT ("-DNX_DISABLE_PACKET_CHAIN" IN_LIST ${CMAKE_BUILD_TYPE}))
+    AND NOT CMAKE_BUILD_TYPE MATCHES "^v[46]_no_chain_build$"
+    AND NOT NXD_DISABLE_PACKET_CHAIN)
   list(APPEND sample_files ${SOURCE_DIR}/demo_netx_secure_tls.c)
 endif()
 

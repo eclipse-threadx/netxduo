@@ -138,7 +138,6 @@ set(IPV6 -DFEATURE_NX_IPV6)
 set(IPV6_PMTU_DISCOVERY -DNX_ENABLE_IPV6_PATH_MTU_DISCOVERY)
 set(NO_DAD -DNX_DISABLE_IPV6_DAD)
 set(NO_ICMPV6_ERROR -DNX_DISABLE_ICMPV6_ERROR_MESSAGE)
-set(NO_CHAIN -DNX_DISABLE_PACKET_CHAIN -DNX_DISABLE_FRAGMENTATION)
 set(LINK_CAP -DNX_ENABLE_INTERFACE_CAPABILITY)
 set(ADDRESS_CHANGE_NOTIFY -DNX_ENABLE_IPV6_ADDRESS_CHANGE_NOTIFY)
 set(ADDRESS_CHECK -DNX_ENABLE_SOURCE_ADDRESS_CHECK
@@ -254,7 +253,7 @@ set(v4_no_reset_disconn_build ${IPV4} ${NO_RESET_DISCONNECT})
 
 # netxduo only
 set(v4_dual_pool_build ${IPV4} ${DUAL_POOL})
-set(v4_no_chain_build ${IPV4} ${NO_CHAIN} ${MDNS_NO_SERVER})
+set(v4_no_chain_build ${IPV4} ${MDNS_NO_SERVER})
 set(v4_link_cap_build ${IPV4} ${LINK_CAP} ${RX_INTERFACE_CAPABILITY}
                       ${MULTI_INTERFACE} ${TCPIP_OFFLOAD})
 set(v4_address_check_build ${IPV4} ${ADDRESS_CHECK})
@@ -324,7 +323,7 @@ set(v6_full_secure_build
     -DNX_SECURE_ENABLE)
 set(v6_no_frag_build ${IPV6} ${NO_FRAG})
 set(v6_pmtu_no_frag_build ${v6_no_frag_build} ${IPV6_PMTU_DISCOVERY})
-set(v6_no_chain_build ${IPV6} ${NO_CHAIN} ${MDNS_NO_CLIENT})
+set(v6_no_chain_build ${IPV6} ${MDNS_NO_CLIENT})
 set(v6_no_dad_build ${IPV6} ${NO_DAD})
 set(v6_no_check_build ${IPV6} ${NO_CHECK} ${TAHI} ${IPV6_PMTU_DISCOVERY})
 set(v6_no_icmpv6_error_build ${IPV6} ${NO_ICMPV6_ERROR})
@@ -407,8 +406,10 @@ if(MSVC)
   add_subdirectory(${FILEX_SOURCE_DIR} filex_build)
 endif()
 
-if(CMAKE_BUILD_TYPE STREQUAL "v4_no_chain_build" OR
-   CMAKE_BUILD_TYPE STREQUAL "v6_no_chain_build")
+if(CMAKE_BUILD_TYPE STREQUAL "v4_no_chain_build")
+  set(NX_USER_FILE ${CMAKE_CURRENT_LIST_DIR}/no_chain/nx_user.h)
+  include_directories(${CMAKE_CURRENT_LIST_DIR}/no_chain/config)
+elseif(CMAKE_BUILD_TYPE STREQUAL "v6_no_chain_build")
   set(NXD_DISABLE_PACKET_CHAIN ON)
 endif()
 
