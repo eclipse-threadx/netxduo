@@ -2659,6 +2659,7 @@ static VOID _nxd_mqtt_periodic_timer_entry(ULONG client)
 /* The ULONG timer input truncates a 64-bit pointer on the win64 simulator;
    reconstruct the full pointer from the cached control-block base. */
 NXD_MQTT_CLIENT *client_ptr = (NXD_MQTT_CLIENT *)(_nxd_mqtt_control_block_base | (ALIGN_TYPE)client);
+UINT             elapsed;
 
     /* If an outstanding ping response has not been received, and the client exceeds the time waiting for ping response,
        the client shall disconnect from the server. */
@@ -2678,8 +2679,12 @@ NXD_MQTT_CLIENT *client_ptr = (NXD_MQTT_CLIENT *)(_nxd_mqtt_control_block_base |
         }
     }
 
-    /* About to timeout? */
-    if ((client_ptr -> nxd_mqtt_timeout - tx_time_get()) <= client_ptr -> nxd_mqtt_timer_value)
+    /* Ticks since the last packet was sent, which set the timeout one keepalive ahead. */
+    elapsed = (UINT)tx_time_get() - (client_ptr -> nxd_mqtt_timeout - client_ptr -> nxd_mqtt_keepalive);
+
+    /* About to timeout, or already past it because this expiration ran late? */
+    if ((client_ptr -> nxd_mqtt_keepalive <= client_ptr -> nxd_mqtt_timer_value) ||
+        (elapsed >= (client_ptr -> nxd_mqtt_keepalive - client_ptr -> nxd_mqtt_timer_value)))
     {
         /* Set the flag so the MQTT thread can send the ping. */
 #ifndef NXD_MQTT_CLOUD_ENABLE
