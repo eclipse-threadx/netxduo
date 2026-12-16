@@ -39,6 +39,7 @@ static NX_IP                   ip_1;
 /* Define the counters used in the test application...  */
 
 static ULONG                   error_counter;
+static ULONG                   raw_hop_limits[3];
 static ULONG                   raw_source[4];
 static ULONG                   raw_source_seen;
 static ULONG                   raw_source_mismatch;
@@ -423,9 +424,9 @@ UINT        secondary_index = NX_MAX_IPV6_ADDRESSES;
     if (status != NX_SUCCESS)
         error_counter++;
 
-    /* Send the raw IP packet and capture its source at the driver.  */
+    /* Capture the raw IPv6 source address and hop limit at the driver.  */
     advanced_packet_process_callback = raw_packet_process;
-    status =  nxd_ip_raw_packet_send(&ip_1, my_packet, &ipv6_addr_0, NX_IP_RAW >> 16, 0x80, NX_IP_NORMAL);
+    status =  nxd_ip_raw_packet_send(&ip_1, my_packet, &ipv6_addr_0, NX_IP_RAW >> 16, 1, NX_IP_NORMAL);
 
     /* Check status.  */
     if (status != NX_SUCCESS)
@@ -473,7 +474,7 @@ UINT        secondary_index = NX_MAX_IPV6_ADDRESSES;
 
     
     /* Send the third raw IP packet.  */
-    status =  nxd_ip_raw_packet_send(&ip_1, my_packet, &ipv6_addr_0, NX_IP_RAW >> 16, 0x80, NX_IP_NORMAL);
+    status =  nxd_ip_raw_packet_send(&ip_1, my_packet, &ipv6_addr_0, NX_IP_RAW >> 16, 2, NX_IP_NORMAL);
 
     /* Check status.  */
     if (status != NX_SUCCESS)
@@ -492,7 +493,7 @@ UINT        secondary_index = NX_MAX_IPV6_ADDRESSES;
         error_counter++;
 
     /* Send the raw IP packet using API without error checking.  */
-    status =  _nxd_ip_raw_packet_send(&ip_1, my_packet, &ipv6_addr_0, NX_IP_RAW >> 16, 0x80, NX_IP_NORMAL);
+    status =  _nxd_ip_raw_packet_send(&ip_1, my_packet, &ipv6_addr_0, NX_IP_RAW >> 16, 0, NX_IP_NORMAL);
 
     /* Check status.  */
     if (status != NX_SUCCESS)
@@ -506,6 +507,16 @@ UINT        secondary_index = NX_MAX_IPV6_ADDRESSES;
         printf("\nRaw IPv6 source check: seen=%lu mismatch=%lu source=%08lx:%08lx:%08lx:%08lx\n",
                raw_source_seen, raw_source_mismatch,
                raw_source[0], raw_source[1], raw_source[2], raw_source[3]);
+        error_counter++;
+    }
+
+    if ((raw_source_seen != 3) || (raw_hop_limits[0] != 1) ||
+        (raw_hop_limits[1] != 2) ||
+        (raw_hop_limits[2] != ip_1.nx_ipv6_hop_limit))
+    {
+        printf("\nRaw IPv6 hop limit check: seen=%lu limits=%lu,%lu,%lu default=%lu\n",
+               raw_source_seen, raw_hop_limits[0], raw_hop_limits[1],
+               raw_hop_limits[2], ip_1.nx_ipv6_hop_limit);
         error_counter++;
     }
 
@@ -528,12 +539,20 @@ static UINT raw_packet_process(NX_IP *ip_ptr, NX_PACKET *packet_ptr, UINT *opera
 NX_IPV6_HEADER *ipv6_header;
 ULONG           word_1;
 
+    if ((ip_ptr != &ip_1) ||
+        (packet_ptr -> nx_packet_ip_version != NX_IP_VERSION_V6) ||
+        (packet_ptr -> nx_packet_length < sizeof(NX_IPV6_HEADER)))
+        return(NX_TRUE);
+
     ipv6_header = (NX_IPV6_HEADER *)packet_ptr -> nx_packet_prepend_ptr;
     word_1 = ipv6_header -> nx_ip_header_word_1;
     NX_CHANGE_ULONG_ENDIAN(word_1);
 
     if (((word_1 >> 8) & 0xFF) == (NX_IP_RAW >> 16))
     {
+        if (raw_source_seen < 3)
+            raw_hop_limits[raw_source_seen] = word_1 & 0xFFUL;
+
         raw_source[0] = ipv6_header -> nx_ip_header_source_ip[0];
         raw_source[1] = ipv6_header -> nx_ip_header_source_ip[1];
         raw_source[2] = ipv6_header -> nx_ip_header_source_ip[2];
