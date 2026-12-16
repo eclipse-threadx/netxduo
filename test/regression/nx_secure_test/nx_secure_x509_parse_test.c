@@ -9,6 +9,8 @@
 /* SPDX-License-Identifier: MIT                                            */
 /***************************************************************************/
 
+// Portions of this file were generated with AI assistance.
+
 #include <stdio.h>
 
 
@@ -6397,6 +6399,7 @@ TEST(NX_SECURE_X509, X509_version_1_test)
 {
 NX_SECURE_X509_CERT certificate;
 NX_SECURE_X509_DISTINGUISHED_NAME expected_name;
+NX_SECURE_X509_EXTENSION extension;
 UINT status;
 #ifndef NX_SECURE_X509_DISABLE_KEY_USAGE_CHECK
 USHORT key_usage_bitfield = 0;
@@ -6484,6 +6487,10 @@ UINT bytes_processed;
     status = _nx_secure_x509_key_usage_extension_parse(&certificate, &key_usage_bitfield);
     EXPECT_EQ(NX_SECURE_X509_EXTENSION_NOT_FOUND, status);
 #endif
+
+    certificate.nx_secure_x509_extensions_data_length = 1;
+    status = _nx_secure_x509_extension_find(&certificate, &extension, NX_SECURE_TLS_X509_TYPE_KEY_USAGE);
+    EXPECT_EQ(NX_SECURE_X509_INVALID_EXTENSION_SEQUENCE, status);
 }
 
 TEST(NX_SECURE_X509, RSA_parse_test)

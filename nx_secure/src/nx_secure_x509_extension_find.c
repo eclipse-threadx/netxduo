@@ -9,6 +9,7 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+// Portions of this file were generated with AI assistance.
 
 /**************************************************************************/
 /**************************************************************************/
@@ -98,10 +99,9 @@ UINT         found_extension = NX_CRYPTO_FALSE;
     current_buffer = certificate -> nx_secure_x509_extensions_data;
     extensions_sequence_length = certificate -> nx_secure_x509_extensions_data_length;
 
-    /* Make sure extensions data is present. */
-    if (current_buffer == NX_CRYPTO_NULL || extensions_sequence_length == 0)
+    if (current_buffer == NX_CRYPTO_NULL && extensions_sequence_length != 0)
     {
-        return(NX_SECURE_X509_EXTENSION_NOT_FOUND);
+        return(NX_SECURE_X509_INVALID_EXTENSION_SEQUENCE);
     }
 
     /* Keep looping until we run out of data to parse. */
