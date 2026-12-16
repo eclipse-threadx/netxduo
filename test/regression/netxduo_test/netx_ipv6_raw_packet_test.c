@@ -40,6 +40,7 @@ static NX_IP                   ip_1;
 
 static ULONG                   error_counter;
 static ULONG                   raw_hop_limits[3];
+static ULONG                   raw_traffic_classes[3];
 static ULONG                   raw_source[4];
 static ULONG                   raw_source_seen;
 static ULONG                   raw_source_mismatch;
@@ -424,9 +425,9 @@ UINT        secondary_index = NX_MAX_IPV6_ADDRESSES;
     if (status != NX_SUCCESS)
         error_counter++;
 
-    /* Capture the raw IPv6 source address and hop limit at the driver.  */
+    /* Capture the outgoing raw IPv6 header at the driver.  */
     advanced_packet_process_callback = raw_packet_process;
-    status =  nxd_ip_raw_packet_send(&ip_1, my_packet, &ipv6_addr_0, NX_IP_RAW >> 16, 1, NX_IP_NORMAL);
+    status =  nxd_ip_raw_packet_send(&ip_1, my_packet, &ipv6_addr_0, NX_IP_RAW >> 16, 1, 0x1B8);
 
     /* Check status.  */
     if (status != NX_SUCCESS)
@@ -474,7 +475,7 @@ UINT        secondary_index = NX_MAX_IPV6_ADDRESSES;
 
     
     /* Send the third raw IP packet.  */
-    status =  nxd_ip_raw_packet_send(&ip_1, my_packet, &ipv6_addr_0, NX_IP_RAW >> 16, 2, NX_IP_NORMAL);
+    status =  nxd_ip_raw_packet_send(&ip_1, my_packet, &ipv6_addr_0, NX_IP_RAW >> 16, 2, 0x20);
 
     /* Check status.  */
     if (status != NX_SUCCESS)
@@ -520,6 +521,14 @@ UINT        secondary_index = NX_MAX_IPV6_ADDRESSES;
         error_counter++;
     }
 
+    if ((raw_traffic_classes[0] != 0xB8) || (raw_traffic_classes[1] != 0x20) ||
+        (raw_traffic_classes[2] != 0))
+    {
+        printf("\nRaw IPv6 traffic class check: classes=%02lx,%02lx,%02lx\n",
+               raw_traffic_classes[0], raw_traffic_classes[1], raw_traffic_classes[2]);
+        error_counter++;
+    }
+
 #if (NX_MAX_PHYSICAL_INTERFACES > 1) && (NX_MAX_IPV6_ADDRESSES >= 3)
     if (secondary_index < NX_MAX_IPV6_ADDRESSES)
         raw_multicast_test(secondary_index);
@@ -537,6 +546,7 @@ UINT        secondary_index = NX_MAX_IPV6_ADDRESSES;
 static UINT raw_packet_process(NX_IP *ip_ptr, NX_PACKET *packet_ptr, UINT *operation_ptr, UINT *delay_ptr)
 {
 NX_IPV6_HEADER *ipv6_header;
+ULONG           word_0;
 ULONG           word_1;
 
     if ((ip_ptr != &ip_1) ||
@@ -551,7 +561,12 @@ ULONG           word_1;
     if (((word_1 >> 8) & 0xFF) == (NX_IP_RAW >> 16))
     {
         if (raw_source_seen < 3)
+        {
+            word_0 = ipv6_header -> nx_ip_header_word_0;
+            NX_CHANGE_ULONG_ENDIAN(word_0);
+            raw_traffic_classes[raw_source_seen] = (word_0 >> 20) & 0xFFUL;
             raw_hop_limits[raw_source_seen] = word_1 & 0xFFUL;
+        }
 
         raw_source[0] = ipv6_header -> nx_ip_header_source_ip[0];
         raw_source[1] = ipv6_header -> nx_ip_header_source_ip[1];
