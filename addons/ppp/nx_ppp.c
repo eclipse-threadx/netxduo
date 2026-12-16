@@ -5992,6 +5992,59 @@ UINT        name_length;
 #endif
 
 
+/* Process rejected IPCP DNS options after the receive path checks the frame length. */
+static void _nx_ppp_ipcp_configure_reject(NX_PPP *ppp_ptr, const NX_PACKET *packet_ptr)
+{
+
+const UCHAR *data_ptr =  packet_ptr -> nx_packet_prepend_ptr;
+ULONG        offset =  6U;
+ULONG        remaining =  packet_ptr -> nx_packet_length - 6U;
+UINT         option_length;
+UCHAR        primary_rejected =  ppp_ptr -> nx_ppp_naked_list[0];
+UCHAR        secondary_rejected =  ppp_ptr -> nx_ppp_naked_list[1];
+
+
+    while (remaining >= 2U)
+    {
+
+        option_length =  data_ptr[offset + 1U];
+        if ((option_length < 2U) || (option_length > remaining))
+        {
+            break;
+        }
+
+        /* A DNS option contains the type, length and four address bytes. */
+        if (option_length == 6U)
+        {
+            if (data_ptr[offset] == (UCHAR)NX_PPP_DNS_SERVER_OPTION)
+            {
+                primary_rejected =  1U;
+            }
+            else if (data_ptr[offset] == (UCHAR)NX_PPP_DNS_SECONDARY_SERVER_OPTION)
+            {
+                secondary_rejected =  1U;
+            }
+            else
+            {
+                /* Ignore options other than DNS. */
+            }
+        }
+
+        offset += option_length;
+        remaining -= option_length;
+    }
+
+    /* Change the request only after parsing all options in the reject. */
+    if ((remaining == 0U) && ((primary_rejected != ppp_ptr -> nx_ppp_naked_list[0]) ||
+                             (secondary_rejected != ppp_ptr -> nx_ppp_naked_list[1])))
+    {
+        ppp_ptr -> nx_ppp_naked_list[0] =  primary_rejected;
+        ppp_ptr -> nx_ppp_naked_list[1] =  secondary_rejected;
+        _nx_ppp_ipcp_configure_request_send(ppp_ptr, ppp_ptr -> nx_ppp_naked_list);
+    }
+}
+
+
 /**************************************************************************/ 
 /*                                                                        */ 
 /*  FUNCTION                                               RELEASE        */ 
@@ -6019,6 +6072,7 @@ UINT        name_length;
 /*  CALLS                                                                 */ 
 /*                                                                        */ 
 /*    _nx_ppp_ipcp_configure_check          Check configuration info      */ 
+/*    _nx_ppp_ipcp_configure_reject         Process rejected DNS options  */
 /*    _nx_ppp_ipcp_configure_request_send   Send configuration request    */ 
 /*    _nx_ppp_ipcp_response_extract         Extract info from response    */ 
 /*    _nx_ppp_ipcp_response_send            Send response                 */ 
@@ -6218,12 +6272,7 @@ UCHAR   code;
                     return;
                 }
 
-                /* Set the NAK option list, just to indicate to the configure request that
-                   the IPCP request without DNS option is what we want.  */
-                ppp_ptr -> nx_ppp_naked_list[0] =  1;
-
-                /* Send the configuration request.  */
-                _nx_ppp_ipcp_configure_request_send(ppp_ptr, ppp_ptr -> nx_ppp_naked_list);
+                _nx_ppp_ipcp_configure_reject(ppp_ptr, packet_ptr);
             }
 
             else if ((code ==  NX_PPP_IPCP_CONFIGURE_NAK) && (packet_ptr))
@@ -6474,12 +6523,7 @@ UCHAR   code;
                     return;
                 }
 
-                /* Set the NAK option list, just to indicate to the configure request that
-                   the IPCP request without DNS option is what we want.  */
-                ppp_ptr -> nx_ppp_naked_list[0] =  1;
-
-                /* Send the configuration request.  */
-                _nx_ppp_ipcp_configure_request_send(ppp_ptr, ppp_ptr -> nx_ppp_naked_list);
+                _nx_ppp_ipcp_configure_reject(ppp_ptr, packet_ptr);
             }
 
             else if ((code ==  NX_PPP_IPCP_CONFIGURE_NAK) && (packet_ptr))
@@ -7117,11 +7161,9 @@ UINT        index;
 
     index = i + 8;
 
-    /* Determine if we want the DNS option ...  */
-    if (negotiate_list[0] == 0)
-    {        
-
-        /* Yes (because it is not obvious from the code style), let's try to get the DNS server.  */
+    /* Request a primary DNS address if it is still being negotiated. */
+    if (negotiate_list[0] == 0U)
+    {
 
         /* Update the IPCP length for DNS address.  */  
         packet_ptr -> nx_packet_prepend_ptr[5] =  (UCHAR)(packet_ptr -> nx_packet_prepend_ptr[5] + 6);
@@ -7134,23 +7176,23 @@ UINT        index;
         packet_ptr -> nx_packet_prepend_ptr[index+4] = (UCHAR) ((ppp_ptr -> nx_ppp_primary_dns_address >> 8) & 0xff);
         packet_ptr -> nx_packet_prepend_ptr[index+5] = (UCHAR) (ppp_ptr -> nx_ppp_primary_dns_address & 0xff);
         index += 6;
+    }
 
-        /* Also check for a secondary DNS address request. */
-        if (negotiate_list[1] == 0)
-        {
+    /* Request a secondary DNS address if it is still being negotiated. */
+    if (negotiate_list[1] == 0U)
+    {
 
-            /* Update the IPCP length for secondary DNS address.  */  
-            packet_ptr -> nx_packet_prepend_ptr[5] =  (UCHAR)(packet_ptr -> nx_packet_prepend_ptr[5] + 6);
+        /* Update the IPCP length for secondary DNS address.  */
+        packet_ptr -> nx_packet_prepend_ptr[5] =  (UCHAR)(packet_ptr -> nx_packet_prepend_ptr[5] + 6);
 
-            /* Add the option for retrieving the DNS server as well.  */
-            packet_ptr -> nx_packet_prepend_ptr[index] = NX_PPP_DNS_SECONDARY_SERVER_OPTION;  
-            packet_ptr -> nx_packet_prepend_ptr[index+1] = 0x06;
-            packet_ptr -> nx_packet_prepend_ptr[index+2] = (UCHAR) (ppp_ptr -> nx_ppp_secondary_dns_address >> 24);
-            packet_ptr -> nx_packet_prepend_ptr[index+3] = (UCHAR) ((ppp_ptr -> nx_ppp_secondary_dns_address >> 16) & 0xff);
-            packet_ptr -> nx_packet_prepend_ptr[index+4] = (UCHAR) ((ppp_ptr -> nx_ppp_secondary_dns_address >> 8) & 0xff);
-            packet_ptr -> nx_packet_prepend_ptr[index+5] = (UCHAR) (ppp_ptr -> nx_ppp_secondary_dns_address & 0xff);
-            index += 6;
-        }
+        /* Add the option for retrieving the DNS server as well.  */
+        packet_ptr -> nx_packet_prepend_ptr[index] = NX_PPP_DNS_SECONDARY_SERVER_OPTION;
+        packet_ptr -> nx_packet_prepend_ptr[index+1] = 0x06;
+        packet_ptr -> nx_packet_prepend_ptr[index+2] = (UCHAR) (ppp_ptr -> nx_ppp_secondary_dns_address >> 24);
+        packet_ptr -> nx_packet_prepend_ptr[index+3] = (UCHAR) ((ppp_ptr -> nx_ppp_secondary_dns_address >> 16) & 0xff);
+        packet_ptr -> nx_packet_prepend_ptr[index+4] = (UCHAR) ((ppp_ptr -> nx_ppp_secondary_dns_address >> 8) & 0xff);
+        packet_ptr -> nx_packet_prepend_ptr[index+5] = (UCHAR) (ppp_ptr -> nx_ppp_secondary_dns_address & 0xff);
+        index += 6;
     }
 
     /* Setup the append pointer and the packet length.  */
