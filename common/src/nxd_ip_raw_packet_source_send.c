@@ -87,7 +87,8 @@ UINT  _nxd_ip_raw_packet_source_send(NX_IP *ip_ptr,
 {
 
 #ifndef NX_DISABLE_IPV4
-ULONG next_hop_address = NX_NULL;
+ULONG         next_hop_address = NX_NULL;
+NX_INTERFACE *fallback_interface;
 #endif /* NX_DISABLE_IPV4  */
 UINT  status = NX_SUCCESS;
 
@@ -111,9 +112,25 @@ UINT  status = NX_SUCCESS;
     {
         packet_ptr -> nx_packet_address.nx_packet_interface_ptr = &(ip_ptr -> nx_ip_interface[address_index]);
 
-        /* Figure out a suitable outgoing interface. */
-        /* Since next_hop_address is validated in _nx_ip_packet_send, there is no need to check the value here. */
-        _nx_ip_route_find(ip_ptr, destination_ip -> nxd_ip_address.v4, &packet_ptr -> nx_packet_address.nx_packet_interface_ptr, &next_hop_address);
+        /* Check both the requested interface and, when forwarding is enabled,
+           the fallback interface before the send consumes the packet.  */
+        status = _nx_ip_route_find(ip_ptr, destination_ip -> nxd_ip_address.v4,
+                                   &packet_ptr -> nx_packet_address.nx_packet_interface_ptr,
+                                   &next_hop_address);
+        if ((status != NX_SUCCESS) && (ip_ptr -> nx_ip_forward_packet_process != NX_NULL))
+        {
+            fallback_interface = NX_NULL;
+            status = _nx_ip_route_find(ip_ptr, destination_ip -> nxd_ip_address.v4,
+                                       &fallback_interface, &next_hop_address);
+
+            /* Let the send path build the requested source header before selecting the fallback.  */
+            next_hop_address = 0;
+        }
+        if (status != NX_SUCCESS)
+        {
+            tx_mutex_put(&(ip_ptr -> nx_ip_protection));
+            return(status);
+        }
 
         /* If trace is enabled, insert this event into the trace buffer.  */
         NX_TRACE_IN_LINE_INSERT(NX_TRACE_IP_RAW_PACKET_SEND, ip_ptr, packet_ptr, destination_ip, 0, NX_TRACE_IP_EVENTS, 0, 0);
