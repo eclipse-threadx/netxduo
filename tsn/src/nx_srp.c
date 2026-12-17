@@ -170,6 +170,8 @@ INT                      i;
     talker_advertise.max_frame_size = (USHORT)max_frame_size;
     talker_advertise.max_interval_frames = (USHORT)max_interval_frames;
     talker_advertise.priority = (UCHAR)(domain -> sr_class_priority & 0x07);
+    talker_advertise.rank = 1U; /* Non-emergency stream. */
+    talker_advertise.reserved = 0U;
     talker_advertise.accumulated_latency = 0;
 
     /*send register stream request*/

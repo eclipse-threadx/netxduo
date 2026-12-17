@@ -8,6 +8,7 @@
 /*                                                                         */
 /* SPDX-License-Identifier: MIT                                            */
 /***************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 /**
  * @file sample.c
@@ -174,7 +175,34 @@ UINT    status;
 #endif
 }
 
-/* Define the test threads.  */
+/* Check the PriorityAndRank fields created by the SRP talker API. */
+static void talker_rank_check(void)
+{
+NX_MSRP_DOMAIN            domain = {NX_SRP_SR_CLASS_A, 3U, 2U};
+UCHAR                     stream_id[STREAM_ID_SIZE] = {0x02U, 0U, 0U, 0U, 0U, 1U, 0U, 1U};
+UCHAR                     dest_addr[6] = {0x91U, 0xE0U, 0xF0U, 0U, 0U, 1U};
+NX_MRP_ATTRIBUTE         *attribute;
+NX_MSRP_TALKER_ADVERTISE  *talker;
+
+    /* The attribute is registered before the API configures the interface shaper. */
+    (void)nx_srp_talker_start(&nx_srp, &domain, stream_id, dest_addr, 256U, 1U, NX_NULL);
+    attribute = nx_srp.nx_msrp.nx_msrp_participant.inused_head;
+    if ((attribute == NX_NULL) || (attribute -> attribute_type != NX_MSRP_TALKER_ADVERTISE_VECTOR))
+    {
+        increase_err_cnt();
+    }
+    else
+    {
+        talker = &((NX_MSRP_ATTRIBUTE *)attribute) -> msrp_attribute_union.talker_advertise;
+        if ((memcmp(talker -> stream_id, stream_id, STREAM_ID_SIZE) != 0) ||
+            (talker -> priority != 3U) || (talker -> rank != 1U) || (talker -> reserved != 0U))
+        {
+            increase_err_cnt();
+        }
+    }
+}
+
+/* Define the test thread. */
 void    thread_0_entry(ULONG thread_input)
 {
 UINT status;
@@ -1116,6 +1144,8 @@ NX_MRP_ATTRIBUTE* attribute;
     status = nx_mrp_leaveall_event_process(&(nx_srp.nx_mvrp.participant), NX_MRP_EVENT_LEAVEALLTIMER);
     if (status || (nx_srp.nx_mvrp.participant.leaveall.state != NX_MRP_LA_STATE_ACTIVE) || (nx_srp.nx_mvrp.participant.leaveall.action != NX_MRP_ACTION_NULL))
         increase_err_cnt();
+
+    talker_rank_check();
 
     /*Check the status. */
     if (error_counter == 0)

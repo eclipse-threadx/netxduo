@@ -94,6 +94,64 @@ UINT              status;
     }
 }
 
+/* Insert entries before, between and after entries of the same type. */
+static void attribute_order_check(void)
+{
+static const UCHAR types[] = {
+    NX_MSRP_TALKER_DOMAIN_VECTOR, NX_MSRP_TALKER_ADVERTISE_VECTOR, NX_MSRP_TALKER_LISTENER_VECTOR,
+    NX_MSRP_TALKER_ADVERTISE_VECTOR, NX_MSRP_TALKER_ADVERTISE_VECTOR, NX_MSRP_TALKER_LISTENER_VECTOR,
+    NX_MSRP_TALKER_LISTENER_VECTOR, NX_MSRP_TALKER_DOMAIN_VECTOR, NX_MSRP_TALKER_DOMAIN_VECTOR
+};
+static const UCHAR keys[] = {3U, 3U, 2U, 1U, 2U, 3U, 1U, 1U, 2U};
+static const UCHAR sorted_types[] = {
+    NX_MSRP_TALKER_ADVERTISE_VECTOR, NX_MSRP_TALKER_ADVERTISE_VECTOR, NX_MSRP_TALKER_ADVERTISE_VECTOR,
+    NX_MSRP_TALKER_LISTENER_VECTOR, NX_MSRP_TALKER_LISTENER_VECTOR, NX_MSRP_TALKER_LISTENER_VECTOR,
+    NX_MSRP_TALKER_DOMAIN_VECTOR, NX_MSRP_TALKER_DOMAIN_VECTOR, NX_MSRP_TALKER_DOMAIN_VECTOR
+};
+NX_MRP_ATTRIBUTE  *attribute;
+NX_MSRP_ATTRIBUTE *msrp_attribute;
+UCHAR              value[STREAM_ID_SIZE] = {0U};
+UINT               i;
+UCHAR              key;
+
+    for (i = 0U; i < sizeof(keys); i++)
+    {
+        value[0] = keys[i];
+        if (nx_msrp_attribute_find(&mrp, &msrp.nx_msrp_participant, &attribute, types[i], value) != NX_MSRP_ATTRIBUTE_NEW)
+        {
+            error_counter++;
+        }
+    }
+
+    attribute = msrp.nx_msrp_participant.inused_head;
+    for (i = 0U; (i < sizeof(sorted_types)) && (attribute != NX_NULL); i++)
+    {
+        msrp_attribute = (NX_MSRP_ATTRIBUTE *)attribute;
+        if (attribute -> attribute_type == NX_MSRP_TALKER_DOMAIN_VECTOR)
+        {
+            key = msrp_attribute -> msrp_attribute_union.domain.sr_class_id;
+        }
+        else if (attribute -> attribute_type == NX_MSRP_TALKER_LISTENER_VECTOR)
+        {
+            key = msrp_attribute -> msrp_attribute_union.listener.stream_id[0];
+        }
+        else
+        {
+            key = msrp_attribute -> msrp_attribute_union.talker_advertise.stream_id[0];
+        }
+
+        if ((attribute -> attribute_type != sorted_types[i]) || (key != (UCHAR)((i % 3U) + 1U)))
+        {
+            error_counter++;
+        }
+        attribute = attribute -> next;
+    }
+    if ((i != sizeof(sorted_types)) || (attribute != NX_NULL))
+    {
+        error_counter++;
+    }
+}
+
 /* Parse an MRPDU holding one Talker Failed declaration for the given stream.  */
 static UINT talker_failed_parse(UCHAR stream)
 {
@@ -229,7 +287,7 @@ UINT              status;
     /* Received Talker Failed declarations, more than the table holds, keep no entries.  */
     for (stream = 1; stream <= (NX_MSRP_ATTRIBUTE_ARRAY_MAX_SIZE * 2); stream++)
     {
-        if (talker_failed_parse(stream) != NX_MSRP_ATTRIBUTE_FIND_ERROR)
+        if (talker_failed_parse(stream) != NX_MSRP_SUCCESS)
         {
             error_counter++;
         }
@@ -242,6 +300,9 @@ UINT              status;
 
     /* The whole table is still available.  */
     attribute_table_fill();
+    attribute_table_reset();
+
+    attribute_order_check();
     attribute_table_reset();
 
     if (error_counter)
