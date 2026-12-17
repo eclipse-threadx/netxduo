@@ -133,7 +133,7 @@ UINT    i;
     status = nx_dns_host_by_address_get(&client_dns, IP_ADDRESS(192, 0, 2, 77), area, size, NX_IP_PERIODIC_RATE);
     if ((status != expected_status) || (server_query_count != expected_queries))
     {
-        printf("ERROR! line %u: status 0x%x, %lu queries\n", line, status, server_query_count);
+        printf("ERROR! line %u: status 0x%x, %lu queries\n", line, status, (unsigned long)server_query_count);
         test_control_return(1);
     }
 
