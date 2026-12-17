@@ -190,13 +190,21 @@ static VOID    address_change_notify(NX_IP *ip_ptr, UINT status, UINT interface_
 
 NX_PACKET  *packet_ptr;
 
-    NX_PARAMETER_NOT_USED(address_index);
-
     if (status != NX_IPV6_ADDRESS_DAD_FAILURE)
         return;
 
-    if ((ip_ptr != &ip_0) || (interface_index != 0) || (ip_address[3] != 4))
+    if ((ip_ptr != &ip_0) || (interface_index != 0) || (ip_address[3] != 4) ||
+        (address_index >= NX_MAX_IPV6_ADDRESSES))
+    {
         error_counter++;
+    }
+    else if (ip_ptr -> nx_ip_interface[0].nxd_interface_ipv6_address_list_head ||
+             ip_ptr -> nx_ipv6_address[address_index].nxd_ipv6_address_valid ||
+             (ip_ptr -> nx_ipv6_address[address_index].nxd_ipv6_address_state != NX_IPV6_ADDR_STATE_UNKNOWN) ||
+             ip_ptr -> nx_ipv6_address[address_index].nxd_ipv6_address_DupAddrDetectTransmit)
+    {
+        error_counter++;
+    }
 
     in_callback = NX_TRUE;
     dad_failures++;

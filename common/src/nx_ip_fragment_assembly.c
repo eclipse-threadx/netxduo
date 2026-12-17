@@ -9,6 +9,7 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+// Portions of this file were generated with AI assistance.
 
 /**************************************************************************/
 /**************************************************************************/
@@ -73,7 +74,6 @@ VOID  _nx_ip_fragment_assembly(NX_IP *ip_ptr)
 {
 TX_INTERRUPT_SAVE_AREA
 
-NX_PACKET                      *new_fragment_head;
 NX_PACKET                      *current_fragment;
 NX_PACKET                      *previous_fragment =  NX_NULL;
 NX_PACKET                      *fragment_head;
@@ -102,32 +102,29 @@ UINT                            packet_consumed;
 #endif
 
 
-    /* Disable interrupts.  */
-    TX_DISABLE
-
-    /* Remove the packets from the incoming IP fragment queue.  */
-    new_fragment_head =  ip_ptr -> nx_ip_received_fragment_head;
-    ip_ptr -> nx_ip_received_fragment_head =  NX_NULL;
-    ip_ptr -> nx_ip_received_fragment_tail =  NX_NULL;
-
-    /* Restore interrupts.  */
-    TX_RESTORE
-
-    /* Process each IP packet in the received IP fragment queue.  */
-    while (new_fragment_head)
+    /* The caller holds the IP mutex. Keep pending fragments on the shared
+       queue so a receive callback can disable fragmentation and drain them. */
+    for (;;)
     {
+        TX_DISABLE
+        current_fragment = ip_ptr -> nx_ip_received_fragment_head;
+        if (current_fragment == NX_NULL)
+        {
+            TX_RESTORE
+            break;
+        }
+        ip_ptr -> nx_ip_received_fragment_head = current_fragment -> nx_packet_queue_next;
+        if (ip_ptr -> nx_ip_received_fragment_head == NX_NULL)
+        {
+            ip_ptr -> nx_ip_received_fragment_tail = NX_NULL;
+        }
+        TX_RESTORE
 
         /* Setup the copy packet flag.  */
         copy_packet = NX_FALSE;
 
         /* pick up the version number of this packet. */
-        ip_version = new_fragment_head -> nx_packet_ip_version;
-
-        /* Setup the current fragment pointer.  */
-        current_fragment =  new_fragment_head;
-
-        /* Move the head pointer.  */
-        new_fragment_head =  new_fragment_head -> nx_packet_queue_next;
+        ip_version = current_fragment -> nx_packet_ip_version;
 
 #ifndef NX_DISABLE_IPV4
         if (ip_version == NX_IP_VERSION_V4)

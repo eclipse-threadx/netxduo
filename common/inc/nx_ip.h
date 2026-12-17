@@ -9,6 +9,7 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+// Portions of this file were generated with AI assistance.
 
 /**************************************************************************/
 /**************************************************************************/
@@ -159,6 +160,7 @@ UINT _nxd_ip_raw_packet_send(NX_IP *ip_ptr, NX_PACKET *packet_ptr,
 VOID _nx_ip_fragment_timeout_check(NX_IP *ip_ptr);
 VOID _nx_ip_fragment_packet(struct NX_IP_DRIVER_STRUCT *driver_req_ptr);
 VOID _nx_ip_fragment_assembly(NX_IP *ip_ptr);
+UINT _nx_ip_fragment_receive(NX_IP *ip_ptr, NX_PACKET *packet_ptr);
 #endif /* NX_DISABLE_FRAGMENTATION */
 #ifdef NX_ENABLE_INTERFACE_CAPABILITY
 VOID _nx_ip_packet_checksum_compute(NX_PACKET *packet_ptr);

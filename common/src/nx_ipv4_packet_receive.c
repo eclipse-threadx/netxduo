@@ -9,6 +9,7 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+// Portions of this file were generated with AI assistance.
 
 /**************************************************************************/
 /**************************************************************************/
@@ -76,7 +77,6 @@
 VOID  _nx_ipv4_packet_receive(NX_IP *ip_ptr, NX_PACKET *packet_ptr)
 {
 
-TX_INTERRUPT_SAVE_AREA
 #ifndef NX_DISABLE_PACKET_CHAIN
 NX_PACKET      *before_last_packet;
 NX_PACKET      *last_packet;
@@ -442,65 +442,16 @@ UINT            packet_consumed;
                 ip_ptr -> nx_ip_total_fragments_received++;
 #endif
 
-                /* Yes, the incoming IP header is fragmented.  Check to see if IP fragmenting
-                   has been enabled.  */
-                if (ip_ptr -> nx_ip_fragment_assembly)
+#ifndef NX_DISABLE_FRAGMENTATION
+                if (_nx_ip_fragment_receive(ip_ptr, packet_ptr) == NX_SUCCESS)
                 {
-
-                    /* Yes, fragmenting is available.  Place the packet on the incoming
-                       fragment queue.  */
-
-                    /* Disable interrupts.  */
-                    TX_DISABLE
-
-                    /* Determine if the queue is empty.  */
-                    if (ip_ptr -> nx_ip_received_fragment_head)
-                    {
-
-                        /* Reassembly queue is not empty, add this packet to the end of
-                           the queue.  */
-                        (ip_ptr -> nx_ip_received_fragment_tail) -> nx_packet_queue_next =  packet_ptr;
-                        packet_ptr -> nx_packet_queue_next =  NX_NULL;
-                        ip_ptr -> nx_ip_received_fragment_tail =  packet_ptr;
-                    }
-                    else
-                    {
-
-                        /* Reassembly queue is empty.  Just setup the head and tail pointers
-                           to point to this packet.  */
-                        ip_ptr -> nx_ip_received_fragment_head =  packet_ptr;
-                        ip_ptr -> nx_ip_received_fragment_tail =  packet_ptr;
-                        packet_ptr -> nx_packet_queue_next =      NX_NULL;
-                    }
-
-                    /* Add debug information. */
-                    NX_PACKET_DEBUG(NX_PACKET_IP_FRAGMENT_QUEUE, __LINE__, packet_ptr);
-
-                    /* Restore interrupts.  */
-                    TX_RESTORE
-
-#ifndef NX_FRAGMENT_IMMEDIATE_ASSEMBLY
-                    /* Wakeup IP helper thread to process the IP fragment re-assembly.  */
-                    tx_event_flags_set(&(ip_ptr -> nx_ip_events), NX_IP_UNFRAG_EVENT, TX_OR);
-#else
-                    /* Process the IP fragment reassemble.  */
-                    (ip_ptr -> nx_ip_fragment_assembly)(ip_ptr);
-#endif /* NX_FRAGMENT_IMMEDIATE_ASSEMBLY */
+                    return;
                 }
-                else
-                {
-
-#ifndef NX_DISABLE_IP_INFO
-
-                    /* Increment the IP receive packets dropped count.  */
-                    ip_ptr -> nx_ip_receive_packets_dropped++;
 #endif
-
-                    /* Fragmentation has not been enabled, toss the packet!  */
-                    _nx_packet_release(packet_ptr);
-                }
-
-                /* In all cases, receive processing is finished.  Return to caller.  */
+#ifndef NX_DISABLE_IP_INFO
+                ip_ptr -> nx_ip_receive_packets_dropped++;
+#endif
+                _nx_packet_release(packet_ptr);
                 return;
             }
 
@@ -562,20 +513,12 @@ UINT            packet_consumed;
             ip_ptr -> nx_ip_total_fragments_received++;
 #endif
 
-            /* Yes, the incoming IP header is fragmented.  Check to see if IP fragmenting
-               has been enabled.  */
+#ifndef NX_DISABLE_FRAGMENTATION
 #ifdef NX_ENABLE_LOW_WATERMARK
-            if (ip_ptr -> nx_ip_fragment_assembly &&
-                (packet_ptr -> nx_packet_pool_owner -> nx_packet_pool_available >=
-                 packet_ptr -> nx_packet_pool_owner -> nx_packet_pool_low_watermark))
-#else
-            if (ip_ptr -> nx_ip_fragment_assembly)
+            if (packet_ptr -> nx_packet_pool_owner -> nx_packet_pool_available >=
+                packet_ptr -> nx_packet_pool_owner -> nx_packet_pool_low_watermark)
 #endif
             {
-
-                /* Yes, fragmenting is available.  Place the packet on the incoming
-                   fragment queue.  */
-
                 /* Check packet length with more fragment bit. If not multiple of 8 bytes...  */
                 if ((ip_header_ptr -> nx_ip_header_word_1 & NX_IP_MORE_FRAGMENT) &&
                     (((pkt_length  - (ULONG)sizeof(NX_IPV4_HEADER))  & 0x7) != 0))
@@ -591,57 +534,16 @@ UINT            packet_consumed;
                     return;
                 }
 
-                /* Disable interrupts.  */
-                TX_DISABLE
-
-                /* Determine if the queue is empty.  */
-                if (ip_ptr -> nx_ip_received_fragment_head)
+                if (_nx_ip_fragment_receive(ip_ptr, packet_ptr) == NX_SUCCESS)
                 {
-
-                    /* Reassembly queue is not empty, add this packet to the end of
-                       the queue.  */
-                    (ip_ptr -> nx_ip_received_fragment_tail) -> nx_packet_queue_next =  packet_ptr;
-                    packet_ptr -> nx_packet_queue_next =  NX_NULL;
-                    ip_ptr -> nx_ip_received_fragment_tail =  packet_ptr;
+                    return;
                 }
-                else
-                {
-
-                    /* Reassembly queue is empty.  Just setup the head and tail pointers
-                       to point to this packet.  */
-                    ip_ptr -> nx_ip_received_fragment_head =  packet_ptr;
-                    ip_ptr -> nx_ip_received_fragment_tail =  packet_ptr;
-                    packet_ptr -> nx_packet_queue_next =      NX_NULL;
-                }
-
-                /* Add debug information. */
-                NX_PACKET_DEBUG(NX_PACKET_IP_FRAGMENT_QUEUE, __LINE__, packet_ptr);
-
-                /* Restore interrupts.  */
-                TX_RESTORE
-
-#ifndef NX_FRAGMENT_IMMEDIATE_ASSEMBLY
-                /* Wakeup IP helper thread to process the IP fragment re-assembly.  */
-                tx_event_flags_set(&(ip_ptr -> nx_ip_events), NX_IP_UNFRAG_EVENT, TX_OR);
-#else
-                /* Process the IP fragment reassemble.  */
-                (ip_ptr -> nx_ip_fragment_assembly)(ip_ptr);
-#endif /* NX_FRAGMENT_IMMEDIATE_ASSEMBLY */
             }
-            else
-            {
-
-#ifndef NX_DISABLE_IP_INFO
-
-                /* Increment the IP receive packets dropped count.  */
-                ip_ptr -> nx_ip_receive_packets_dropped++;
 #endif
-
-                /* Fragmentation has not been enabled, toss the packet!  */
-                _nx_packet_release(packet_ptr);
-            }
-
-            /* In all cases, receive processing is finished.  Return to caller.  */
+#ifndef NX_DISABLE_IP_INFO
+            ip_ptr -> nx_ip_receive_packets_dropped++;
+#endif
+            _nx_packet_release(packet_ptr);
             return;
         }
 
