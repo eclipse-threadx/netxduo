@@ -9,6 +9,7 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+// Portions of this file were generated with AI assistance.
 
 /**************************************************************************/
 /**************************************************************************/
@@ -76,11 +77,7 @@
 UINT _nx_ipv6_process_fragment_option(NX_IP *ip_ptr, NX_PACKET *packet_ptr)
 {
 
-TX_INTERRUPT_SAVE_AREA
 NX_IPV6_HEADER_FRAGMENT_OPTION *fragment_option;
-#ifdef NX_FRAGMENT_IMMEDIATE_ASSEMBLY
-VOID           (*ip_fragment_assembly)(struct NX_IP_STRUCT *);
-#endif
 
 
 
@@ -173,49 +170,7 @@ VOID           (*ip_fragment_assembly)(struct NX_IP_STRUCT *);
         return(NX_OPTION_HEADER_ERROR);
     }
 
-    /* Disable interrupt */
-    TX_DISABLE
-
-    /* In IPv6 IP fragmentation is required. */
-
-    /* Determine if the queue is empty.  */
-    if (ip_ptr -> nx_ip_received_fragment_head)
-    {
-
-        /* Raw receive queue is not empty, add this packet to the end of the queue.  */
-        (ip_ptr -> nx_ip_received_fragment_tail) -> nx_packet_queue_next =  packet_ptr;
-        packet_ptr -> nx_packet_queue_next =  NX_NULL;
-        ip_ptr -> nx_ip_received_fragment_tail =  packet_ptr;
-    }
-    else
-    {
-
-        /* Raw receive queue is empty.  Just set the head and tail pointers
-           to point to this packet.  */
-        ip_ptr -> nx_ip_received_fragment_head =  packet_ptr;
-        ip_ptr -> nx_ip_received_fragment_tail =  packet_ptr;
-        packet_ptr -> nx_packet_queue_next     =  NX_NULL;
-    }
-
-    /* Add debug information. */
-    NX_PACKET_DEBUG(NX_PACKET_IP_FRAGMENT_QUEUE, __LINE__, packet_ptr);
-
-    /* Restore interrupts.  */
-    TX_RESTORE
-
-#ifndef NX_FRAGMENT_IMMEDIATE_ASSEMBLY
-    /* Wakeup IP helper thread to process the IP fragment re-assembly.  */
-    tx_event_flags_set(&(ip_ptr -> nx_ip_events), NX_IP_UNFRAG_EVENT, TX_OR);
-#else
-    /* Process the IP fragment reassemble.  */
-    ip_fragment_assembly = ip_ptr -> nx_ip_fragment_assembly;
-    if (ip_fragment_assembly)
-    {
-        (ip_fragment_assembly)(ip_ptr);
-    }
-#endif /* NX_FRAGMENT_IMMEDIATE_ASSEMBLY */
-
-    return(NX_SUCCESS);
+    return(_nx_ip_fragment_receive(ip_ptr, packet_ptr));
 }
 
 #endif /* FEATURE_NX_IPV6 && NX_DISABLE_FRAGMENTATION*/
