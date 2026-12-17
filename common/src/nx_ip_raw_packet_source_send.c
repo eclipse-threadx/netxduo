@@ -79,6 +79,12 @@ ULONG next_hop_address;
     /* Add debug information. */
     NX_PACKET_DEBUG(__FILE__, __LINE__, packet_ptr);
 
+    /* Reject IPv4 datagrams whose total length would exceed 65,535 bytes.  */
+    if (packet_ptr -> nx_packet_length > (65535UL - (ULONG)sizeof(NX_IPV4_HEADER)))
+    {
+        return(NX_SIZE_ERROR);
+    }
+
     /* Store interface information into the packet structure. */
     packet_ptr -> nx_packet_address.nx_packet_interface_ptr = &(ip_ptr -> nx_ip_interface[address_index]);
 

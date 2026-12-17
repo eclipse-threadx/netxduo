@@ -443,6 +443,19 @@ UINT            packet_consumed;
 #endif
 
 #ifndef NX_DISABLE_FRAGMENTATION
+                /* Drop fragments whose reassembled datagram would exceed 65,535 bytes.  */
+                if (packet_ptr -> nx_packet_length >
+                    (65535UL - ((ip_header_ptr -> nx_ip_header_word_1 & NX_IP_OFFSET_MASK) * NX_IP_ALIGN_FRAGS)))
+                {
+#ifndef NX_DISABLE_IP_INFO
+
+                    /* Increment the IP receive packets dropped count.  */
+                    ip_ptr -> nx_ip_receive_packets_dropped++;
+#endif
+                    _nx_packet_release(packet_ptr);
+                    return;
+                }
+
                 if (_nx_ip_fragment_receive(ip_ptr, packet_ptr) == NX_SUCCESS)
                 {
                     return;
@@ -525,6 +538,19 @@ UINT            packet_consumed;
                 {
 
                     /* Invalid length.  Drop the packet.  */
+#ifndef NX_DISABLE_IP_INFO
+
+                    /* Increment the IP receive packets dropped count.  */
+                    ip_ptr -> nx_ip_receive_packets_dropped++;
+#endif
+                    _nx_packet_release(packet_ptr);
+                    return;
+                }
+
+                /* Drop fragments whose reassembled datagram would exceed 65,535 bytes.  */
+                if (packet_ptr -> nx_packet_length >
+                    (65535UL - ((ip_header_ptr -> nx_ip_header_word_1 & NX_IP_OFFSET_MASK) * NX_IP_ALIGN_FRAGS)))
+                {
 #ifndef NX_DISABLE_IP_INFO
 
                     /* Increment the IP receive packets dropped count.  */

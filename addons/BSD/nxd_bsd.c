@@ -3394,9 +3394,16 @@ ULONG               data_sent = (ULONG)msgLength;
                 *(packet_ptr -> nx_packet_prepend_ptr + 10) = 0;
                 *(packet_ptr -> nx_packet_prepend_ptr + 11) = 0;
 
-                _nxd_bsd_ipv4_packet_send(packet_ptr);
+                if (packet_ptr -> nx_packet_length > 65535UL)
+                {
+                    status = NX_SIZE_ERROR;
+                }
+                else
+                {
+                    _nxd_bsd_ipv4_packet_send(packet_ptr);
 
-                status = NX_SUCCESS;
+                    status = NX_SUCCESS;
+                }
             }
 #endif /* NX_DISABLE_IPV4 */
 #ifdef FEATURE_NX_IPV6

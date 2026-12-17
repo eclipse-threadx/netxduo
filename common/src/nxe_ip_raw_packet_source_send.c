@@ -79,6 +79,7 @@ UINT  _nxe_ip_raw_packet_source_send(NX_IP *ip_ptr, NX_PACKET **packet_ptr_ptr,
 
 #ifndef NX_DISABLE_IPV4
 NX_PACKET *packet_ptr;
+UINT       status;
 
 
     /* Setup packet pointer.  */
@@ -141,15 +142,17 @@ NX_PACKET *packet_ptr;
     NX_THREADS_ONLY_CALLER_CHECKING
 
     /* Call actual IP raw packet send function.  */
-    _nx_ip_raw_packet_source_send(ip_ptr, packet_ptr, destination_ip, address_index, type_of_service);
+    status = _nx_ip_raw_packet_source_send(ip_ptr, packet_ptr, destination_ip, address_index, type_of_service);
 
-    /* Now clear the application's packet pointer so it can't be accidentally
-        used again by the application.  This is only done when error checking is
-        enabled.  */
-    *packet_ptr_ptr =  NX_NULL;
+    /* Clear the application's packet pointer only on success, so it retains
+       ownership if the send was rejected before consuming the packet.  */
+    if (status == NX_SUCCESS)
+    {
+        *packet_ptr_ptr =  NX_NULL;
+    }
 
     /* Return completion status.  */
-    return(NX_SUCCESS);
+    return(status);
 #else /* NX_DISABLE_IPV4  */
     NX_PARAMETER_NOT_USED(ip_ptr);
     NX_PARAMETER_NOT_USED(packet_ptr_ptr);

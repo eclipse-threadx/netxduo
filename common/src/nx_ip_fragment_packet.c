@@ -116,6 +116,27 @@ UINT            compute_checksum = 1;
     /* Add debug information. */
     NX_PACKET_DEBUG(__FILE__, __LINE__, source_packet);
 
+    /* Reject datagrams exceeding the maximum 65,535-byte IPv4 length.  */
+    if (source_packet -> nx_packet_length > 65535UL)
+    {
+
+#ifndef NX_DISABLE_IP_INFO
+
+        /* Increment the invalid transmit packet count.  */
+        ip_ptr -> nx_ip_invalid_transmit_packets++;
+
+        /* Increment the fragment failures count.  */
+        ip_ptr -> nx_ip_fragment_failures++;
+
+        /* Increment the IP send packets dropped count.  */
+        ip_ptr -> nx_ip_send_packets_dropped++;
+#endif
+
+        /* Release the source packet and return.  */
+        _nx_packet_transmit_release(source_packet);
+        return;
+    }
+
 #ifdef NX_ENABLE_INTERFACE_CAPABILITY
 
     /* Compute checksum for upper layer protocol. */
@@ -294,7 +315,7 @@ UINT            compute_checksum = 1;
         /* Setup the new IP header.  */
         fragment_header_ptr -> nx_ip_header_word_0 =          (source_header_ptr -> nx_ip_header_word_0 & ~NX_LOWER_16_MASK) |
             fragment_packet -> nx_packet_length;
-        fragment_header_ptr -> nx_ip_header_word_1 =          source_header_ptr -> nx_ip_header_word_1 | (fragment_offset / 8);
+        fragment_header_ptr -> nx_ip_header_word_1 =          source_header_ptr -> nx_ip_header_word_1 | ((fragment_offset / NX_IP_ALIGN_FRAGS) & NX_IP_OFFSET_MASK);
         fragment_header_ptr -> nx_ip_header_word_2 =          source_header_ptr -> nx_ip_header_word_2 & ~NX_LOWER_16_MASK;
         fragment_header_ptr -> nx_ip_header_source_ip =       source_header_ptr -> nx_ip_header_source_ip;
         fragment_header_ptr -> nx_ip_header_destination_ip =  source_header_ptr -> nx_ip_header_destination_ip;
