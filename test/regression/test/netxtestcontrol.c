@@ -993,6 +993,7 @@ void    netx_dns_function_test_application_define(void *);
 void    netx_dns_nxe_api_test_application_define(void *);
 void    netx_dns_request_a_response_cname_a_smtp_live_com_test_application_define(void *);
 void    netx_dns_invalid_name_unencode_test_application_define(void *);
+void    netx_dns_ptr_host_name_buffer_test_application_define(void *);
 void    netx_dns_invalid_resource_get_test_application_define(void *);
 void    netx_dns_abnormal_packet_test_application_define(void *);
 void    netx_dns_source_port_test_application_define(void *);
@@ -2243,6 +2244,7 @@ TEST_ENTRY  test_control_tests[] =
     {netx_dns_function_test_application_define, TEST_TIMEOUT_MID},
     {netx_dns_request_a_response_cname_a_smtp_live_com_test_application_define, TEST_TIMEOUT_MID},
     {netx_dns_invalid_name_unencode_test_application_define, TEST_TIMEOUT_LOW},
+    {netx_dns_ptr_host_name_buffer_test_application_define, TEST_TIMEOUT_LOW},
     {netx_dns_invalid_resource_get_test_application_define, TEST_TIMEOUT_MID},
     {netx_dns_abnormal_packet_test_application_define, TEST_TIMEOUT_LOW},
     {netx_dns_source_port_test_application_define, TEST_TIMEOUT_LOW},
