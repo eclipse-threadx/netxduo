@@ -97,6 +97,12 @@ ULONG           val;
     }
 #endif
 
+    /* Reject datagrams whose total IPv4 length would exceed 65,535 bytes.  */
+    if (packet_ptr -> nx_packet_length > (65535UL - (ULONG)sizeof(NX_IPV4_HEADER) - router_alert))
+    {
+        return(NX_SIZE_ERROR);
+    }
+
     /* Prepend the IP header to the packet.  First, make room for the IP header.  */
     packet_ptr -> nx_packet_prepend_ptr =  (packet_ptr -> nx_packet_prepend_ptr - sizeof(NX_IPV4_HEADER)) - router_alert;
 

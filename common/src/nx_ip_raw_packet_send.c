@@ -80,6 +80,12 @@ ULONG next_hop_address = NX_NULL;
     /* Add debug information. */
     NX_PACKET_DEBUG(__FILE__, __LINE__, packet_ptr);
 
+    /* Reject IPv4 datagrams whose total length would exceed 65,535 bytes.  */
+    if (packet_ptr -> nx_packet_length > (65535UL - (ULONG)sizeof(NX_IPV4_HEADER)))
+    {
+        return(NX_SIZE_ERROR);
+    }
+
     /* If trace is enabled, insert this event into the trace buffer.  */
     NX_TRACE_IN_LINE_INSERT(NX_TRACE_IP_RAW_PACKET_SEND, ip_ptr, destination_ip, type_of_service, packet_ptr, NX_TRACE_IP_EVENTS, 0, 0);
 
