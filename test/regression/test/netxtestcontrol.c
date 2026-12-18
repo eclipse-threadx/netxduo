@@ -704,6 +704,7 @@ void    netx_http_head_basic_test_application_define(void *);
 void    netx_http_post_basic_test_application_define(void *);
 void    netx_http_delete_basic_test_application_define(void *);
 void    netx_http_basic_authenticate_test_application_define(void *);
+void    netx_http_basic_authenticate_decode_fail_test_application_define(void *);
 void    netx_http_status_404_test_application_define(void *);
 void    netx_http_multipart_fragment_test_application_define(void *);
 void    netx_http_multipart_underflow_test_application_define(void *);
@@ -1986,6 +1987,7 @@ TEST_ENTRY  test_control_tests[] =
     {netx_http_basic_test_application_define, TEST_TIMEOUT_LOW},
     {netx_http_status_404_test_application_define, TEST_TIMEOUT_LOW},
     {netx_http_basic_authenticate_test_application_define, TEST_TIMEOUT_LOW},
+    {netx_http_basic_authenticate_decode_fail_test_application_define, TEST_TIMEOUT_LOW},
     {netx_http_delete_basic_test_application_define, TEST_TIMEOUT_LOW},
     {netx_http_post_basic_test_application_define, TEST_TIMEOUT_LOW},
     {netx_http_head_basic_test_application_define, TEST_TIMEOUT_LOW},

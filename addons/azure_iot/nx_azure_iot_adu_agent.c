@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 #include "nx_azure_iot_adu_agent.h"
 
@@ -1678,6 +1679,12 @@ UCHAR  *sha256_decoded_hash_ptr;
     /* 4.2 Decode the payload to get the sha256 base64 value.  */
     status = _nx_utility_base64_decode(payload_b64, payload_b64_length,
                                        buffer_ptr, buffer_size, &bytes_copied);
+
+    /* Check status.  */
+    if (status != NX_SUCCESS)
+    {
+        return(NX_FALSE);
+    }
 
     /* Initialize the payload string as json.  */
     if (nx_azure_iot_json_reader_with_buffer_init(&json_reader, buffer_ptr, bytes_copied))

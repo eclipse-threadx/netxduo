@@ -4944,7 +4944,12 @@ UINT        authorization_decoded_size;
         *auth_request_present = NX_TRUE;
 
         /* Convert the request from Base64 representation to ASCII.  */
-        _nx_utility_base64_decode((UCHAR *)authorization_request, length, (UCHAR *)authorization_decoded, sizeof(authorization_decoded), &authorization_decoded_size);
+        if (_nx_utility_base64_decode((UCHAR *)authorization_request, length, (UCHAR *)authorization_decoded, sizeof(authorization_decoded), &authorization_decoded_size) != NX_SUCCESS)
+        {
+
+            /* Credentials that cannot be decoded are empty and never match.  */
+            authorization_decoded_size = 0;
+        }
 
         /* See if it is valid.  */
 
