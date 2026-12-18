@@ -409,6 +409,17 @@ if(MSVC)
 endif()
 
 option(NETXDUO_COMPILE_ONLY "Build library target only without regression test targets" OFF)
+option(NETXDUO_ASSERT_TESTS "Build the Linux assertion coverage tests" OFF)
+
+if(NETXDUO_ASSERT_TESTS)
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NETXDUO_COMPILE_ONLY)
+    message(FATAL_ERROR "NETXDUO_ASSERT_TESTS requires the Linux regression suite")
+  endif()
+  if("-DNX_DISABLE_ASSERT" IN_LIST ${CMAKE_BUILD_TYPE} OR
+     "-DNX_DISABLE_IPV4" IN_LIST ${CMAKE_BUILD_TYPE})
+    message(FATAL_ERROR "NETXDUO_ASSERT_TESTS requires assertions and IPv4")
+  endif()
+endif()
 
 if(CMAKE_BUILD_TYPE STREQUAL "v4_no_chain_build")
   set(NX_USER_FILE ${CMAKE_CURRENT_LIST_DIR}/no_chain/nx_user.h)
@@ -418,6 +429,20 @@ elseif(CMAKE_BUILD_TYPE STREQUAL "v6_no_chain_build")
 endif()
 
 add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../../.. ${PRODUCT})
+
+if(NETXDUO_ASSERT_TESTS)
+  set(assert_test_dir ${CMAKE_CURRENT_SOURCE_DIR}/assertions)
+  target_sources(${PRODUCT} PRIVATE "${assert_test_dir}/nx_assert_test.c")
+  target_compile_options(${PRODUCT} PRIVATE "SHELL:-include \"${assert_test_dir}/nx_assert_test.h\"")
+  # A shared library must wrap its references at its own link step.
+  get_target_property(netx_library_type ${PRODUCT} TYPE)
+  if(netx_library_type STREQUAL "STATIC_LIBRARY")
+    target_link_options(${PRODUCT} INTERFACE "LINKER:--wrap=_nx_ip_route_find" -fprofile-arcs -ftest-coverage)
+  else()
+    target_link_options(${PRODUCT} PRIVATE "LINKER:--wrap=_nx_ip_route_find")
+  endif()
+endif()
+
 if(NOT NETXDUO_COMPILE_ONLY)
   add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/regression regression)
   if(NOT MSVC AND NOT "$ENV{ENABLE_64}")
@@ -426,7 +451,8 @@ if(NOT NETXDUO_COMPILE_ONLY)
 endif()
 
 # Coverage instrumentation (GCC/Clang only — not supported by MSVC)
-if(NOT MSVC AND NOT NETXDUO_COMPILE_ONLY AND CMAKE_BUILD_TYPE MATCHES ".*_coverage")
+if(NOT MSVC AND NOT NETXDUO_COMPILE_ONLY AND
+   (CMAKE_BUILD_TYPE MATCHES ".*_coverage" OR NETXDUO_ASSERT_TESTS))
   target_compile_options(${PRODUCT} PRIVATE -fprofile-arcs -ftest-coverage)
   target_link_options(${PRODUCT} PRIVATE -fprofile-arcs -ftest-coverage)
 endif()
