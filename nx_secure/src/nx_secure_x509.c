@@ -649,7 +649,8 @@ UINT         status;
 /*                                                                        */
 /*   This function parses the optional version field in an X.509          */
 /*   certificate. If the field is omitted, the certificate must be a      */
-/*   version 1 X.509 certificate.                                         */
+/*   version 1 X.509 certificate. If present, the explicit tag must hold  */
+/*   only a one-byte INTEGER of value 0, 1 or 2.                          */
 /*                                                                        */
 /*  INPUT                                                                 */
 /*                                                                        */
@@ -680,6 +681,7 @@ USHORT       tlv_type_class;
 ULONG        tlv_length;
 const UCHAR *tlv_data;
 ULONG        header_length;
+ULONG        remaining_length;
 UINT         status;
 
     NX_CRYPTO_PARAMETER_NOT_USED(cert);
@@ -698,11 +700,26 @@ UINT         status;
      * (determined higher up the call stack). */
     if (tlv_type == NX_SECURE_ASN_TAG_BER && tlv_type_class == NX_SECURE_ASN_TAG_CLASS_CONTEXT)
     {
-        /* Version is the payload byte. */
-        cert -> nx_secure_x509_version = (USHORT)tlv_data[0];
-
         /* Return the number of bytes we processed. */
         *bytes_processed = header_length + tlv_length;
+
+        /* Parse the INTEGER inside the explicit tag. */
+        remaining_length = tlv_length;
+        status = _nx_secure_x509_asn1_tlv_block_parse(tlv_data, &remaining_length, &tlv_type, &tlv_type_class, &tlv_length, &tlv_data, &header_length);
+
+        if (status != 0)
+        {
+            return(status);
+        }
+
+        /* The INTEGER must hold v1, v2 or v3 in one byte and fill the explicit tag. */
+        if ((tlv_type != NX_SECURE_ASN_TAG_INTEGER) || (tlv_type_class != NX_SECURE_ASN_TAG_CLASS_UNIVERSAL) ||
+            (tlv_length != 1U) || (remaining_length != 0U) || (tlv_data[0] > (UCHAR)NX_SECURE_X509_VERSION_3))
+        {
+            return(NX_SECURE_X509_INVALID_VERSION);
+        }
+
+        cert -> nx_secure_x509_version = (USHORT)tlv_data[0];
     }
     else
     {
@@ -713,7 +730,7 @@ UINT         status;
         *bytes_processed = 0;
     }
 
-    /* Always return success - this field is optional. */
+    /* The version is valid or was omitted. */
     return(NX_SECURE_X509_SUCCESS);
 }
 
