@@ -29,7 +29,8 @@ set(unit_tests
     nx_azure_iot_pnp_client_telemetry_unit_test
     nx_azure_iot_pnp_client_command_unit_test
     nx_azure_iot_pnp_client_properties_unit_test
-    nx_azure_iot_adu_agent_unit_test)
+    nx_azure_iot_adu_agent_unit_test
+    nx_azure_iot_adu_agent_manifest_payload_unit_test)
 
 # Unit test cases
 if(UNIX)
@@ -332,6 +333,27 @@ if(UNIX)
            -Wl,-wrap,_nxe_web_http_client_connect
            -Wl,-wrap,_nxe_web_http_client_request_send
            -Wl,-wrap,_nxe_web_http_client_response_body_get)
+
+  add_executable(
+    nx_azure_iot_adu_agent_manifest_payload_unit_test
+    ${AZURE_EMBEDDED_SDK_TESTS_FOLDER}/nx_azure_iot_adu_agent_manifest_payload_unit_test.c
+    ${CERT_SAMPLE_SRC})
+  add_test(nx_azure_iot_adu_agent_manifest_payload_unit_test
+           nx_azure_iot_adu_agent_manifest_payload_unit_test)
+
+  target_link_libraries(
+    nx_azure_iot_adu_agent_manifest_payload_unit_test
+    PUBLIC netxduo
+           -Wl,-wrap,_nxde_mqtt_client_secure_connect
+           -Wl,-wrap,_nxde_mqtt_client_disconnect
+           -Wl,-wrap,_nxde_dns_host_by_name_get
+           -Wl,-wrap,_nxde_mqtt_client_subscribe
+           -Wl,-wrap,_nxd_mqtt_client_publish_packet_send
+           -Wl,-wrap,_nxde_mqtt_client_receive_notify_set
+           -Wl,-wrap,nx_azure_iot_security_module_enable
+           -Wl,-wrap,nx_azure_iot_security_module_disable
+           -Wl,-wrap,_nx_utility_base64_decode
+           -Wl,-wrap,nx_azure_iot_json_reader_with_buffer_init)
 endif()
 
 # Link cmocka
