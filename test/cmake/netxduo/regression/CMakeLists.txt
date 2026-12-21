@@ -147,6 +147,7 @@ set(dns_test_cases
     ${SOURCE_DIR}/dns_test/netx_dns_function_test.c
     ${SOURCE_DIR}/dns_test/netx_dns_request_a_response_cname_a_smtp_live_com_test.c
     ${SOURCE_DIR}/dns_test/netx_dns_invalid_name_unencode_test.c
+    ${SOURCE_DIR}/dns_test/netx_dns_ptr_host_name_buffer_test.c
     ${SOURCE_DIR}/dns_test/netx_dns_invalid_resource_get_test.c
     ${SOURCE_DIR}/dns_test/netx_dns_abnormal_packet_test.c
     ${SOURCE_DIR}/dns_test/netx_dns_source_port_test.c
