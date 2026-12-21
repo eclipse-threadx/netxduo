@@ -515,14 +515,24 @@ UCHAR test_iv[16];
     nx_secure_tls_local_certificate_add(&server_tls_session, &ica_certificate);
 
     /* If we are testing client certificate verify, allocate remote certificate space. */
-    nx_secure_tls_remote_certificate_allocate(&server_tls_session, &client_remote_certificate, client_remote_cert_buffer, sizeof(client_remote_cert_buffer));
+    status = nx_secure_tls_remote_certificate_allocate(&server_tls_session, &client_remote_certificate, client_remote_cert_buffer, sizeof(client_remote_cert_buffer));
+    EXPECT_EQ(NX_SUCCESS, status);
 
     /* Test duplicate ID. */
     client_remote_certificate.nx_secure_x509_cert_identifier = 1;
     client_remote_issuer.nx_secure_x509_cert_identifier = 1;
     status = nx_secure_tls_remote_certificate_allocate(&server_tls_session, &client_remote_issuer, client_remote_issuer_buffer, sizeof(client_remote_issuer_buffer));
     EXPECT_EQ(NX_SECURE_TLS_CERT_ID_DUPLICATE, status);
-    nx_secure_tls_remote_certificate_allocate(&server_tls_session, &client_remote_issuer, client_remote_issuer_buffer, sizeof(client_remote_issuer_buffer));
+
+    client_remote_issuer.nx_secure_x509_cert_identifier = 0;
+    status = nx_secure_tls_remote_certificate_allocate(&server_tls_session, &client_remote_issuer, client_remote_issuer_buffer, sizeof(client_remote_issuer_buffer));
+    EXPECT_EQ(NX_SUCCESS, status);
+
+    /* Reject the same certificate without unlinking its successor. */
+    status = nx_secure_tls_remote_certificate_allocate(&server_tls_session, &client_remote_certificate, client_remote_cert_buffer, sizeof(client_remote_cert_buffer));
+    EXPECT_EQ(NX_INVALID_PARAMETERS, status);
+    EXPECT_EQ(1, client_remote_certificate.nx_secure_x509_cert_identifier);
+    EXPECT_EQ(NX_TRUE, client_remote_certificate.nx_secure_x509_next_certificate == &client_remote_issuer);
 
     /* Add a CA Certificate to our trusted store for verifying incoming client certificates. */
     nx_secure_x509_certificate_initialize(&trusted_certificate, ca_cert_der, ca_cert_der_len, NX_NULL, 0, NULL, 0, NX_SECURE_X509_KEY_TYPE_NONE);

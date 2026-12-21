@@ -9,6 +9,7 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+// Portions of this file were generated with AI assistance.
 
 /**************************************************************************/
 /**************************************************************************/
@@ -28,6 +29,73 @@
 #include "nx_api.h"
 #include "nx_ip.h"
 #include "nx_packet.h"
+#ifdef NX_FRAGMENT_IMMEDIATE_ASSEMBLY
+#include "tx_thread.h"
+#endif
+
+#ifndef NX_DISABLE_FRAGMENTATION
+/* Queue a fragment only while reassembly is enabled. A rejected packet remains
+   with the caller. */
+UINT _nx_ip_fragment_receive(NX_IP *ip_ptr, NX_PACKET *packet_ptr)
+{
+TX_INTERRUPT_SAVE_AREA
+UINT status = NX_OPTION_HEADER_ERROR;
+#ifdef NX_FRAGMENT_IMMEDIATE_ASSEMBLY
+UINT locked = NX_FALSE;
+
+    /* Direct receive may run in an ISR or hold another IP instance's mutex.
+       Defer instead of blocking when the receiving IP cannot be locked. */
+    if ((TX_THREAD_GET_SYSTEM_STATE() == 0) &&
+        (tx_mutex_get(&(ip_ptr -> nx_ip_protection), TX_NO_WAIT) == TX_SUCCESS))
+    {
+        locked = NX_TRUE;
+    }
+#endif
+
+    TX_DISABLE
+
+    if (ip_ptr -> nx_ip_fragment_assembly != NX_NULL)
+    {
+        packet_ptr -> nx_packet_queue_next = NX_NULL;
+        if (ip_ptr -> nx_ip_received_fragment_head != NX_NULL)
+        {
+            ip_ptr -> nx_ip_received_fragment_tail -> nx_packet_queue_next = packet_ptr;
+        }
+        else
+        {
+            ip_ptr -> nx_ip_received_fragment_head = packet_ptr;
+        }
+        ip_ptr -> nx_ip_received_fragment_tail = packet_ptr;
+        NX_PACKET_DEBUG(NX_PACKET_IP_FRAGMENT_QUEUE, __LINE__, packet_ptr);
+        status = NX_SUCCESS;
+    }
+
+    TX_RESTORE
+
+    if (status == NX_SUCCESS)
+    {
+#ifdef NX_FRAGMENT_IMMEDIATE_ASSEMBLY
+        if (locked != NX_FALSE)
+        {
+            (ip_ptr -> nx_ip_fragment_assembly)(ip_ptr);
+        }
+        else
+#endif
+        {
+            tx_event_flags_set(&(ip_ptr -> nx_ip_events), NX_IP_UNFRAG_EVENT, TX_OR);
+        }
+    }
+
+#ifdef NX_FRAGMENT_IMMEDIATE_ASSEMBLY
+    if (locked != NX_FALSE)
+    {
+        tx_mutex_put(&(ip_ptr -> nx_ip_protection));
+    }
+#endif
+
+    return(status);
+}
+#endif
 
 
 /**************************************************************************/

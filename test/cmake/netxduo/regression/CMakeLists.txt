@@ -436,6 +436,7 @@ set(netxduo_test_cases
     ${SOURCE_DIR}/netxduo_test/netx_tcp_overlapping_packet_test_4.c
     ${SOURCE_DIR}/netxduo_test/netx_nd_cache_nxe_api_test.c
     ${SOURCE_DIR}/netxduo_test/netx_ipv6_interface_detachment_router_test.c
+    ${SOURCE_DIR}/netxduo_test/netx_ipv6_interface_detachment_address_index_test.c
     ${SOURCE_DIR}/netxduo_test/netx_tcp_client_bind_cleanup_test.c
     ${SOURCE_DIR}/netxduo_test/netx_tcp_new_reno_algorithm_test2.c
     ${SOURCE_DIR}/netxduo_test/netx_tcp_out_of_order_packet_test.c
@@ -1408,4 +1409,12 @@ foreach(test_case ${test_cases})
   target_link_libraries(${test_name} PRIVATE test_utility)
   add_test(${CMAKE_BUILD_TYPE}::${test_name} ${test_name})
 endforeach()
+
+if(NETXDUO_ASSERT_TESTS)
+  add_executable(netx_assert_tcp_route_test ${SOURCE_DIR}/netxduo_test/netx_assert_tcp_route_test.c)
+  target_include_directories(netx_assert_tcp_route_test PRIVATE ../assertions)
+  target_link_libraries(netx_assert_tcp_route_test PRIVATE test_utility)
+  add_test(NAME ${CMAKE_BUILD_TYPE}::netx_assert_tcp_route_test COMMAND netx_assert_tcp_route_test)
+  set_tests_properties(${CMAKE_BUILD_TYPE}::netx_assert_tcp_route_test PROPERTIES TIMEOUT 15)
+endif()
 # Portions of this file were generated with AI assistance.

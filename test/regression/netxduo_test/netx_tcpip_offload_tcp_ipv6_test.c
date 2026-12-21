@@ -54,10 +54,16 @@ static ULONG                   error_counter;
 static ULONG                   connections;
 static ULONG                   server_receives;
 static ULONG                   client_receives;
+#ifdef NX_ENABLE_IP_PACKET_FILTER
+static ULONG                   filtered_sends;
+#endif
 
 static void    thread_0_entry(ULONG thread_input);
 static void    thread_1_entry(ULONG thread_input);
 static void    connect_received(NX_TCP_SOCKET *socket_ptr, UINT port);
+#ifdef NX_ENABLE_IP_PACKET_FILTER
+static UINT    check_ipv6_header(NX_IP *ip_ptr, NX_PACKET *packet_ptr, UINT direction);
+#endif
 
 #ifdef CTEST
 VOID test_application_define(void *first_unused_memory)
@@ -186,7 +192,16 @@ UCHAR       buffer[32];
     {
         nx_packet_data_append(packet_ptr, "offload v6 client", 17, &pool_0, NX_WAIT_FOREVER);
 
+#ifdef NX_ENABLE_IP_PACKET_FILTER
+        filtered_sends = 0;
+        ip_0.nx_ip_packet_filter_extended = check_ipv6_header;
+#endif
         status = nx_tcp_socket_send(&client_socket, packet_ptr, NX_IP_PERIODIC_RATE);
+#ifdef NX_ENABLE_IP_PACKET_FILTER
+        ip_0.nx_ip_packet_filter_extended = NX_NULL;
+        if (filtered_sends != 1)
+            error_counter++;
+#endif
         if (status)
         {
             error_counter++;
@@ -308,6 +323,29 @@ static void  connect_received(NX_TCP_SOCKET *socket_ptr, UINT port)
 
     connections++;
 }
+
+#ifdef NX_ENABLE_IP_PACKET_FILTER
+/* Verify the temporary IPv6 header built for the outgoing offload filter.  */
+static UINT check_ipv6_header(NX_IP *ip_ptr, NX_PACKET *packet_ptr, UINT direction)
+{
+UCHAR *header = packet_ptr -> nx_packet_prepend_ptr;
+
+    NX_PARAMETER_NOT_USED(ip_ptr);
+
+    if (direction == NX_IP_PACKET_OUT)
+    {
+        filtered_sends++;
+        if ((packet_ptr -> nx_packet_length < 2) ||
+            (header[0] != 0x60) || ((header[1] & 0xF0) != 0))
+        {
+            printf("\nOffloaded IPv6 TCP packet did not have Traffic Class zero.\n");
+            error_counter++;
+        }
+    }
+
+    return(NX_SUCCESS);
+}
+#endif
 
 #else
 
