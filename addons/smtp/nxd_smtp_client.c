@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 /**************************************************************************/
 /**************************************************************************/
@@ -3979,8 +3980,8 @@ UINT is_last_code;
             /* Keep track of the number of separators in the buffer */
             /* OD0A marks the end of a line usually in SMTP */
 
-            /* Did we hit a line terminator?  */
-            if ((*buffer == 0x0D) && (*(buffer + 1) == 0x0A))
+            /* Did we hit a line terminator that lies within the buffer?  */
+            if (((i + 1) < buffer_length) && (*buffer == 0x0D) && (*(buffer + 1) == 0x0A))
             {
 
                 /* Yes, Update the count of separators.  */
@@ -4033,6 +4034,14 @@ UINT is_last_code;
             buffer++;
             i++;
         }
+    }
+
+    /* Are the three digits of a reply code and the character after them within the buffer?  */
+    if ((i < 3) || (i >= buffer_length))
+    {
+
+        /* No, there is no 250 code to check.  */
+        return NX_SUCCESS;
     }
 
     /* Determine if this is the last 250 in the message (e.g. followed by a space, not hyphen) */

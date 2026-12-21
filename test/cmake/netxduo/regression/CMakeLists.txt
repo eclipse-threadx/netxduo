@@ -935,7 +935,8 @@ set(smtp_test_cases
     ${SOURCE_DIR}/smtp_test/netx_smtp_basic_function_test.c
     ${SOURCE_DIR}/smtp_test/netx_smtp_two_packet_EHLO_message_test.c
     ${SOURCE_DIR}/smtp_test/netx_smtp_abnormal_packet_test.c
-    ${SOURCE_DIR}/smtp_test/netx_smtp_invalid_release_test.c)
+    ${SOURCE_DIR}/smtp_test/netx_smtp_invalid_release_test.c
+    ${SOURCE_DIR}/smtp_test/netx_smtp_short_reply_test.c)
 
 set(snmp_test_cases
     ${SOURCE_DIR}/snmp_test/netx_snmp_v1_buffer_overwrite_test.c

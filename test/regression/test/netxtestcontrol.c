@@ -967,6 +967,7 @@ void    netx_smtp_two_packet_EHLO_auth_last_message_test_application_define(void
 void    netx_smtp_auth_no_type_test_application_define(void *);
 void    netx_smtp_abnormal_packet_test_application_define(void *);
 void    netx_smtp_invalid_release_test_application_define(void *);
+void    netx_smtp_short_reply_test_application_define(void *);
 
 
 /* POP3 client */
@@ -2223,6 +2224,7 @@ TEST_ENTRY  test_control_tests[] =
     {netx_smtp_auth_no_type_test_application_define, TEST_TIMEOUT_LOW},
     {netx_smtp_abnormal_packet_test_application_define, TEST_TIMEOUT_LOW},
     {netx_smtp_invalid_release_test_application_define, TEST_TIMEOUT_LOW},
+    {netx_smtp_short_reply_test_application_define, TEST_TIMEOUT_LOW},
 
     /* PoP3 test.  */
     {netx_pop3_mail_receive_test_application_define, TEST_TIMEOUT_LOW},
