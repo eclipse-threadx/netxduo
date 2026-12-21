@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -4747,11 +4748,15 @@ NX_DHCP_CLIENT  *temp_client_rec_ptr;
     }
     temp_client_rec_ptr -> nx_dhcp_relay_ip_address =  value;
 
-    /* Look for the marker indicating option data (magic cookie).  */
-    status = _nx_dhcp_server_get_data(packet_ptr -> nx_packet_prepend_ptr + NX_DHCP_OFFSET_VENDOR, 4, &value);
-    if (status)
+    /* Look for the marker indicating option data (magic cookie). A message too short to hold it has no options.  */
+    value = 0;
+    if (packet_ptr -> nx_packet_length >= (NX_DHCP_OFFSET_VENDOR + 4))
     {
-        return(status);
+        status = _nx_dhcp_server_get_data(packet_ptr -> nx_packet_prepend_ptr + NX_DHCP_OFFSET_VENDOR, 4, &value);
+        if (status)
+        {
+            return(status);
+        }
     }
 
     /* Note we don't store the magic cookie value. */
@@ -4765,8 +4770,15 @@ NX_DHCP_CLIENT  *temp_client_rec_ptr;
         work_ptr = packet_ptr -> nx_packet_prepend_ptr + NX_DHCP_OFFSET_VENDOR + 4;
 
         /* Extract all the client option data. */
-        while (*work_ptr != 0xFF)   
+        while ((work_ptr < packet_ptr -> nx_packet_append_ptr) && (*work_ptr != NX_DHCP_SERVER_OPTION_END))
         {
+
+            /* The PAD option is a single byte with no length. */
+            if (*work_ptr == NX_DHCP_SERVER_OPTION_PAD)
+            {
+                work_ptr++;
+                continue;
+            }
 
             /* Guard against a missing "END" marker by checking if we are at the end of the DHCP packet data. */
             if (work_ptr + 2 > packet_ptr -> nx_packet_append_ptr)
@@ -4810,6 +4822,12 @@ NX_DHCP_CLIENT  *temp_client_rec_ptr;
 
             /* Move up the buffer pointer past the current option data size to the next option. */
             work_ptr += size;
+        }
+
+        /* Did the options reach the end of the DHCP packet data without an "END" marker? */
+        if (work_ptr >= packet_ptr -> nx_packet_append_ptr)
+        {
+            return(NX_DHCP_IMPROPERLY_TERMINATED_OPTION);
         }
     }
 
