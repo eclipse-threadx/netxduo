@@ -20,6 +20,7 @@ set(mqtt_test_cases
     ${SOURCE_DIR}/mqtt_test/netx_mqtt_publish_qos1_test.c
     ${SOURCE_DIR}/mqtt_test/netx_mqtt_receive_qos0_test.c
     ${SOURCE_DIR}/mqtt_test/netx_mqtt_receive_qos1_test.c
+    ${SOURCE_DIR}/mqtt_test/netx_mqtt_publish_after_connack_test.c
     ${SOURCE_DIR}/mqtt_test/netx_mqtt_subscribe_test.c
     ${SOURCE_DIR}/mqtt_test/netx_mqtt_unsubscribe_test.c
     ${SOURCE_DIR}/mqtt_test/netx_mqtt_connect_will_message_test.c
