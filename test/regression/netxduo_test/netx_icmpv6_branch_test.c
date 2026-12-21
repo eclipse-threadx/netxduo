@@ -9,6 +9,8 @@
 /* SPDX-License-Identifier: MIT                                            */
 /***************************************************************************/
 
+// Portions of this file were generated with AI assistance.
+
 /* This NetX test concentrates on the code coverage for ICMPv6 functions,
  * _nx_icmpv6_DAD_failure.c
  * _nx_icmpv6_dest_table_find.c
@@ -235,8 +237,24 @@ UINT        status;
     ipv6_address.nxd_ip_address.v6[3] = 0x00010005;
     nxd_ipv6_address_set(&ip_0, 0, &ipv6_address, 64, NX_NULL);
     
-    _nx_icmpv6_DAD_failure(&ip_0, &ip_0.nx_ipv6_address[2]);
+    tx_mutex_get(&(ip_0.nx_ip_protection), TX_WAIT_FOREVER);
     _nx_icmpv6_DAD_failure(&ip_0, &ip_0.nx_ipv6_address[1]);
+    if ((ip_0.nx_ip_interface[0].nxd_interface_ipv6_address_list_head != &ip_0.nx_ipv6_address[0]) ||
+        (ip_0.nx_ipv6_address[0].nxd_ipv6_address_next != &ip_0.nx_ipv6_address[2]) ||
+        ip_0.nx_ipv6_address[1].nxd_ipv6_address_next ||
+        ip_0.nx_ipv6_address[1].nxd_ipv6_address_valid)
+    {
+        error_counter++;
+    }
+    _nx_icmpv6_DAD_failure(&ip_0, &ip_0.nx_ipv6_address[0]);
+    if ((ip_0.nx_ip_interface[0].nxd_interface_ipv6_address_list_head != &ip_0.nx_ipv6_address[2]) ||
+        ip_0.nx_ipv6_address[0].nxd_ipv6_address_next ||
+        ip_0.nx_ipv6_address[0].nxd_ipv6_address_valid)
+    {
+        error_counter++;
+    }
+    _nx_icmpv6_DAD_failure(&ip_0, &ip_0.nx_ipv6_address[2]);
+    tx_mutex_put(&(ip_0.nx_ip_protection));
 
     nxd_ipv6_address_delete(&ip_0, 0);
     nxd_ipv6_address_delete(&ip_0, 1);
