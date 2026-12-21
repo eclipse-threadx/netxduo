@@ -124,6 +124,7 @@ set(nx_secure_test_cases
     ${SOURCE_DIR}/nx_secure_test/nx_secure_tls_cert_callback_fail_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_tls_send_and_receive_record_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_tls_branch_test.c
+    ${SOURCE_DIR}/nx_secure_test/nx_secure_x509_crl_parse_strict_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_crypto_self_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_crypto_cleanup_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_crypto_method_cleanup_test.c
