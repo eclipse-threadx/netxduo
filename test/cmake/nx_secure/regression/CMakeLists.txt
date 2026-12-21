@@ -29,6 +29,7 @@ set(nx_secure_test_cases
     ${SOURCE_DIR}/nx_secure_test/nx_secure_x509_certificate_verify_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_x509_crl_verify_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_x509_parse_test.c
+    ${SOURCE_DIR}/nx_secure_test/nx_secure_x509_signature_algorithm_match_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_x509_list_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_x509_store_test.c
     ${SOURCE_DIR}/nx_secure_test/nx_secure_x509_name_check_test.c

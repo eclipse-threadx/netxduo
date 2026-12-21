@@ -28,14 +28,17 @@
 #include "nx_crypto_rsa.h"
 
 static UINT _nx_secure_x509_parse_cert_data(const UCHAR *buffer, ULONG length,
-                                            UINT *bytes_processed, NX_SECURE_X509_CERT *cert);
+                                            UINT *bytes_processed, NX_SECURE_X509_CERT *cert,
+                                            const UCHAR **signature_algorithm,
+                                            ULONG *signature_algorithm_length);
 static UINT _nx_secure_x509_parse_version(const UCHAR *buffer, ULONG length, UINT *bytes_processed,
                                           NX_SECURE_X509_CERT *cert);
 static UINT _nx_secure_x509_parse_serial_num(const UCHAR *buffer, ULONG length,
                                              UINT *bytes_processed, NX_SECURE_X509_CERT *cert);
 static UINT _nx_secure_x509_parse_signature_algorithm(const UCHAR *buffer, ULONG length,
                                                       UINT *bytes_processed,
-                                                      NX_SECURE_X509_CERT *cert);
+                                                      NX_SECURE_X509_CERT *cert,
+                                                      ULONG *algorithm_length);
 static UINT _nx_secure_x509_parse_issuer(const UCHAR *buffer, ULONG length, UINT *bytes_processed,
                                          NX_SECURE_X509_CERT *cert);
 static UINT _nx_secure_x509_parse_validity(const UCHAR *buffer, ULONG length,
@@ -69,6 +72,8 @@ static UINT _nx_secure_x509_extract_oid_data(const UCHAR *buffer, UINT oid, UINT
 /*    up pointers in the NX_SECURE_X509_CERT structure to the various     */
 /*    fields needed by applications such as TLS. Note that to save memory */
 /*    the data is left in-place and not copied out into separate buffers. */
+/*    The certificate is rejected if its signatureAlgorithm field differs */
+/*    from the signature field in the certificate data.                   */
 /*                                                                        */
 /*  INPUT                                                                 */
 /*                                                                        */
@@ -109,6 +114,9 @@ UINT         bytes;
 const UCHAR *tlv_data;
 ULONG        header_length;
 UINT         status;
+const UCHAR *signature_algorithm;
+ULONG        signature_algorithm_length;
+ULONG        algorithm_length;
 
     /* X509 Certificate structure:
      * ASN.1 sequence: Certificate
@@ -191,7 +199,8 @@ UINT         status;
     length = tlv_length;
 
     /* Next block should be the certificate data. */
-    status = _nx_secure_x509_parse_cert_data(tlv_data, tlv_length, &bytes, cert);
+    status = _nx_secure_x509_parse_cert_data(tlv_data, tlv_length, &bytes, cert,
+                                             &signature_algorithm, &signature_algorithm_length);
 
     if (status != 0)
     {
@@ -203,11 +212,19 @@ UINT         status;
     /*  Following the certificate data is the signature algorithm data. */
     tlv_data = &tlv_data[bytes];
     length -= bytes;
-    status = _nx_secure_x509_parse_signature_algorithm(tlv_data, length, &bytes, cert);
+    status = _nx_secure_x509_parse_signature_algorithm(tlv_data, length, &bytes, cert, &algorithm_length);
 
     if (status != 0)
     {
         return(status);
+    }
+
+    /* The signatureAlgorithm field must contain the same algorithm identifier,
+       parameters included, as the signature field in the certificate data. */
+    if ((algorithm_length != signature_algorithm_length) ||
+        (NX_SECURE_MEMCMP(tlv_data, signature_algorithm, algorithm_length) != 0))
+    {
+        return(NX_SECURE_X509_WRONG_SIGNATURE_METHOD);
     }
 
     *bytes_processed += bytes;
@@ -446,6 +463,10 @@ NX_SECURE_EC_PUBLIC_KEY *ec_pubkey;
 /*    bytes_processed                       Number of bytes being         */
 /*                                            consumed by the oid         */
 /*    cert                                  The certificate               */
+/*    signature_algorithm                   Return pointer to the encoded */
+/*                                            signature algorithm         */
+/*    signature_algorithm_length            Return length of the encoded  */
+/*                                            signature algorithm         */
 /*                                                                        */
 /*  OUTPUT                                                                */
 /*                                                                        */
@@ -475,7 +496,9 @@ NX_SECURE_EC_PUBLIC_KEY *ec_pubkey;
 /*                                                                        */
 /**************************************************************************/
 static UINT _nx_secure_x509_parse_cert_data(const UCHAR *buffer, ULONG length,
-                                            UINT *bytes_processed, NX_SECURE_X509_CERT *cert)
+                                            UINT *bytes_processed, NX_SECURE_X509_CERT *cert,
+                                            const UCHAR **signature_algorithm,
+                                            ULONG *signature_algorithm_length)
 {
 USHORT       tlv_type;
 USHORT       tlv_type_class;
@@ -534,7 +557,9 @@ UINT         status;
     tlv_data = &tlv_data[bytes];
     cur_length -= bytes;
     *bytes_processed += bytes;
-    status = _nx_secure_x509_parse_signature_algorithm(tlv_data, cur_length, &bytes, cert);
+    *signature_algorithm = tlv_data;
+    status = _nx_secure_x509_parse_signature_algorithm(tlv_data, cur_length, &bytes, cert,
+                                                       signature_algorithm_length);
 
     if (status != 0)
     {
@@ -834,6 +859,8 @@ UINT         status;
 /*    bytes_processed                       Number of bytes being         */
 /*                                            consumed by the oid         */
 /*    cert                                  The certificate               */
+/*    algorithm_length                      Return length of the encoded  */
+/*                                            algorithm sequence          */
 /*                                                                        */
 /*  OUTPUT                                                                */
 /*                                                                        */
@@ -852,7 +879,8 @@ UINT         status;
 /**************************************************************************/
 static UINT _nx_secure_x509_parse_signature_algorithm(const UCHAR *buffer, ULONG length,
                                                       UINT *bytes_processed,
-                                                      NX_SECURE_X509_CERT *cert)
+                                                      NX_SECURE_X509_CERT *cert,
+                                                      ULONG *algorithm_length)
 {
 USHORT       tlv_type;
 USHORT       tlv_type_class;
@@ -879,6 +907,9 @@ UCHAR        oid_found = NX_CRYPTO_FALSE;
     {
         return(NX_SECURE_X509_UNEXPECTED_ASN1_TAG);
     }
+
+    /*  Return the length of the whole encoded sequence for comparison. */
+    *algorithm_length = header_length + tlv_length;
 
     /*  Limit the length to the sequence length. */
     length = tlv_length;
