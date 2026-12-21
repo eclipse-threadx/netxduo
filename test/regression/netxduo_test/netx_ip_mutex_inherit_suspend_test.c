@@ -7,6 +7,7 @@
 /*                                                                         */
 /* SPDX-License-Identifier: MIT                                            */
 /***************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 /* This NetX test checks how NetX services suspend the calling thread when the
    IP protection mutex has priority inheritance.
@@ -20,8 +21,8 @@
    the wrong list. The scheduler keeps running the "suspended" thread and
    never runs the IP thread again.
 
-   The test enables priority inheritance on the IP mutex. A victim thread then
-   calls each service while the IP thread waits for the mutex the victim owns:
+   NX_ENABLE_IP_MUTEX_INHERIT gives the IP mutex priority inheritance. A victim
+   thread calls each service while the IP thread waits for the mutex it owns:
      - nx_tcp_client_socket_connect() (_nx_tcp_socket_thread_suspend),
      - nx_udp_socket_bind() of a port in use,
      - nx_icmp_ping(),
@@ -44,7 +45,7 @@
 
 extern void    test_control_return(UINT status);
 
-#if !defined(NX_DISABLE_IPV4)
+#if defined(NX_ENABLE_IP_MUTEX_INHERIT) && !defined(NX_DISABLE_IPV4)
 
 #define     DEMO_STACK_SIZE         2048
 #define     IP_THREAD_PRIORITY      1
@@ -152,11 +153,9 @@ UINT    status;
     if (status)
         error_counter++;
 
-    /* Give the IP mutex of ip_0 priority inheritance, as tx_mutex_create()
-       with TX_INHERIT does. Nothing has obtained the mutex yet.  */
-    if ((ip_0.nx_ip_protection.tx_mutex_owner != TX_NULL) || (ip_0.nx_ip_protection.tx_mutex_ownership_count != 0))
+    /* The IP mutex must have priority inheritance.  */
+    if (ip_0.nx_ip_protection.tx_mutex_inherit != TX_TRUE)
         error_counter++;
-    ip_0.nx_ip_protection.tx_mutex_inherit =  TX_TRUE;
 
     /* Enable ARP and supply ARP cache memory.  */
     status =  nx_arp_enable(&ip_0, (void *) pointer, 1024);
@@ -536,4 +535,4 @@ void    netx_ip_mutex_inherit_suspend_test_application_define(void *first_unused
 
     test_control_return(3);
 }
-#endif /* !NX_DISABLE_IPV4 */
+#endif /* NX_ENABLE_IP_MUTEX_INHERIT && !NX_DISABLE_IPV4 */

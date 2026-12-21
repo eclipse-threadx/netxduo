@@ -354,6 +354,17 @@ UINT            compute_checksum = 1;
 
         /* Increment the suspended thread count.  */
         ip_ptr -> nx_ip_icmp_ping_suspended_count++;
+#ifndef NX_ENABLE_IP_MUTEX_INHERIT
+
+        /* Set the state to suspended.  */
+        thread_ptr -> tx_thread_state =  TX_TCP_IP;
+
+        /* Set the suspending flag.  */
+        thread_ptr -> tx_thread_suspending =  TX_TRUE;
+
+        /* Save the timeout value.  */
+        thread_ptr -> tx_thread_timer.tx_timer_internal_remaining_ticks =  wait_option;
+#endif /* NX_ENABLE_IP_MUTEX_INHERIT */
     }
 
     /* Restore interrupts.  */
@@ -372,8 +383,10 @@ UINT            compute_checksum = 1;
         /* Release the protection on the ARP list.  */
         tx_mutex_put(&(ip_ptr -> nx_ip_protection));
 
-        /* Mark the thread only after tx_mutex_put().
-           See _nx_tcp_socket_thread_suspend().  */
+#ifdef NX_ENABLE_IP_MUTEX_INHERIT
+
+        /* Mark the thread as suspended only after the release; see
+           _nx_tcp_socket_thread_suspend().  */
         TX_DISABLE
 
         /* Set the state to suspended.  */
@@ -387,6 +400,7 @@ UINT            compute_checksum = 1;
 
         /* Restore interrupts.  */
         TX_RESTORE
+#endif /* NX_ENABLE_IP_MUTEX_INHERIT */
 
         /* Call actual thread suspension routine.  */
         _tx_thread_system_suspend(thread_ptr);

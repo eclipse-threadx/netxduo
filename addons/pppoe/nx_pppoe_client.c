@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -3233,6 +3234,34 @@ TX_THREAD *thread_ptr;
        block.  */
     thread_ptr -> tx_thread_suspend_control_block =  (void *)pppoe_client_ptr;
 
+#ifdef NX_ENABLE_IP_MUTEX_INHERIT
+
+    /* Temporarily disable preemption.  */
+    _tx_thread_preempt_disable++;
+
+    /* Restore interrupts.  */
+    TX_RESTORE
+
+    /* Release protection. The thread is marked as suspended only after the
+       release; see _nx_tcp_socket_thread_suspend().  */
+    tx_mutex_put(mutex_ptr);
+
+    /* Disable interrupts.  */
+    TX_DISABLE
+
+    /* Set the state to suspended.  */
+    thread_ptr -> tx_thread_state =  TX_TCP_IP;
+
+    /* Set the suspending flag.  */
+    thread_ptr -> tx_thread_suspending =  TX_TRUE;
+
+    /* Save the timeout value.  */
+    thread_ptr -> tx_thread_timer.tx_timer_internal_remaining_ticks =  wait_option;
+
+    /* Restore interrupts.  */
+    TX_RESTORE
+#else
+
     /* Set the state to suspended.  */
     thread_ptr -> tx_thread_state =  TX_TCP_IP;
 
@@ -3250,6 +3279,7 @@ TX_THREAD *thread_ptr;
 
     /* Release protection.  */
     tx_mutex_put(mutex_ptr);
+#endif /* NX_ENABLE_IP_MUTEX_INHERIT */
 
     /* Call actual thread suspension routine.  */
     _tx_thread_system_suspend(thread_ptr);
