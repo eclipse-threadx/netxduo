@@ -9,6 +9,7 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+// Portions of this file were generated with AI assistance.
 
 /**************************************************************************/
 /**************************************************************************/
@@ -27,10 +28,13 @@
 #ifndef NX_SECURE_X509_DISABLE_CRL
 /* Helper functions. */
 static UINT _nx_secure_x509_crl_tbscert_list_parse(const UCHAR *buffer, ULONG length,
-                                                   UINT *bytes_processed, NX_SECURE_X509_CRL *crl);
+                                                   UINT *bytes_processed, NX_SECURE_X509_CRL *crl,
+                                                   const UCHAR **signature_algorithm,
+                                                   ULONG *signature_algorithm_length);
 static UINT _nx_secure_x509_crl_signature_algorithm_parse(const UCHAR *buffer, ULONG length,
                                                           UINT *bytes_processed,
-                                                          NX_SECURE_X509_CRL *crl);
+                                                          NX_SECURE_X509_CRL *crl,
+                                                          ULONG *algorithm_length);
 static UINT _nx_secure_x509_crl_signature_data_parse(const UCHAR *buffer, ULONG length,
                                                      UINT *bytes_processed, NX_SECURE_X509_CRL *crl);
 static UINT _nx_secure_x509_crl_version_parse(const UCHAR *buffer, ULONG length, UINT *bytes_processed,
@@ -62,7 +66,9 @@ static UINT _nx_secure_x509_crl_extensions_parse(const UCHAR *buffer, ULONG leng
 /*    This function parses a DER-encoded X509 Certificate Revocation List */
 /*    (CRL) with the express purpose of identifying whether the supplied  */
 /*    certificate is present in the supplied CRL and therefore has been   */
-/*    revoked by the issuing CA.                                          */
+/*    revoked by the issuing CA. The CRL is rejected if its               */
+/*    signatureAlgorithm field differs from the signature field in the    */
+/*    TBSCertList.                                                        */
 /*                                                                        */
 /*  INPUT                                                                 */
 /*                                                                        */
@@ -99,6 +105,9 @@ UINT         bytes;
 const UCHAR *tlv_data;
 ULONG        header_length;
 UINT         status;
+const UCHAR *signature_algorithm;
+ULONG        signature_algorithm_length;
+ULONG        algorithm_length;
 
     /*  ASN.1 for CRL structure from RFC 5280:
      *  CertificateList  ::=  SEQUENCE
@@ -169,7 +178,8 @@ UINT         status;
     length = tlv_length;
 
     /* Next block should be the TBSCertList. */
-    status = _nx_secure_x509_crl_tbscert_list_parse(tlv_data, tlv_length, &bytes, crl);
+    status = _nx_secure_x509_crl_tbscert_list_parse(tlv_data, tlv_length, &bytes, crl,
+                                                    &signature_algorithm, &signature_algorithm_length);
 
     if (status != 0)
     {
@@ -181,11 +191,19 @@ UINT         status;
     /*  Following the certificate data is the signature algorithm data. */
     tlv_data = &tlv_data[bytes];
     length -= bytes;
-    status = _nx_secure_x509_crl_signature_algorithm_parse(tlv_data, length, &bytes, crl);
+    status = _nx_secure_x509_crl_signature_algorithm_parse(tlv_data, length, &bytes, crl, &algorithm_length);
 
     if (status != 0)
     {
         return(status);
+    }
+
+    /* The signatureAlgorithm field must contain the same algorithm identifier,
+       parameters included, as the signature field in the TBSCertList. */
+    if ((algorithm_length != signature_algorithm_length) ||
+        (NX_SECURE_MEMCMP(tlv_data, signature_algorithm, algorithm_length) != 0))
+    {
+        return(NX_SECURE_X509_WRONG_SIGNATURE_METHOD);
     }
 
     *bytes_processed += bytes;
@@ -231,6 +249,10 @@ UINT         status;
 /*    length                                Length of data in buffer      */
 /*    bytes_processed                       Return bytes parsed           */
 /*    crl                                   CRL information structure     */
+/*    signature_algorithm                   Return pointer to the encoded */
+/*                                            signature algorithm         */
+/*    signature_algorithm_length            Return length of the encoded  */
+/*                                            signature algorithm         */
 /*                                                                        */
 /*  OUTPUT                                                                */
 /*                                                                        */
@@ -257,7 +279,9 @@ UINT         status;
 /*                                                                        */
 /**************************************************************************/
 static UINT _nx_secure_x509_crl_tbscert_list_parse(const UCHAR *buffer, ULONG length,
-                                                   UINT *bytes_processed, NX_SECURE_X509_CRL *crl)
+                                                   UINT *bytes_processed, NX_SECURE_X509_CRL *crl,
+                                                   const UCHAR **signature_algorithm,
+                                                   ULONG *signature_algorithm_length)
 {
 USHORT       tlv_type;
 USHORT       tlv_type_class;
@@ -325,7 +349,9 @@ UINT         status;
     tlv_data = &tlv_data[bytes];
     cur_length -= bytes;
     *bytes_processed += bytes;
-    status = _nx_secure_x509_crl_signature_algorithm_parse(tlv_data, cur_length, &bytes, crl);
+    *signature_algorithm = tlv_data;
+    status = _nx_secure_x509_crl_signature_algorithm_parse(tlv_data, cur_length, &bytes, crl,
+                                                           signature_algorithm_length);
 
     if (status != 0)
     {
@@ -415,6 +441,8 @@ UINT         status;
 /*    length                                Length of data in buffer      */
 /*    bytes_processed                       Return bytes parsed           */
 /*    crl                                   CRL information structure     */
+/*    algorithm_length                      Return length of the encoded  */
+/*                                            algorithm sequence          */
 /*                                                                        */
 /*  OUTPUT                                                                */
 /*                                                                        */
@@ -435,7 +463,8 @@ UINT         status;
 /**************************************************************************/
 static UINT _nx_secure_x509_crl_signature_algorithm_parse(const UCHAR *buffer, ULONG length,
                                                           UINT *bytes_processed,
-                                                          NX_SECURE_X509_CRL *crl)
+                                                          NX_SECURE_X509_CRL *crl,
+                                                          ULONG *algorithm_length)
 {
 USHORT       tlv_type;
 USHORT       tlv_type_class;
@@ -462,6 +491,9 @@ UCHAR        oid_found = NX_CRYPTO_FALSE;
     {
         return(NX_SECURE_X509_UNEXPECTED_ASN1_TAG);
     }
+
+    /*  Return the length of the whole encoded sequence for comparison. */
+    *algorithm_length = header_length + tlv_length;
 
     /*  Limit the length to the sequence length. */
     length = tlv_length;
@@ -600,7 +632,8 @@ UINT         status;
 /*  DESCRIPTION                                                           */
 /*                                                                        */
 /*    This function parses the version field of an X.509 CRL, giving the  */
-/*    version of X.509 the CRL uses.                                      */
+/*    version of X.509 the CRL uses. If present, the version must be a    */
+/*    one-byte INTEGER of value 0 or 1.                                   */
 /*                                                                        */
 /*  INPUT                                                                 */
 /*                                                                        */
@@ -653,12 +686,18 @@ UINT         status;
         return(NX_SECURE_X509_SUCCESS);
     }
 
+    /* The INTEGER must hold v1 or v2 in one byte. */
+    if ((tlv_length != 1U) || (tlv_data[0] > (UCHAR)NX_SECURE_X509_VERSION_2))
+    {
+        return(NX_SECURE_X509_INVALID_VERSION);
+    }
+
     crl -> nx_secure_x509_crl_version = (USHORT)tlv_data[0];
 
     /* Return the number of bytes we processed. */
     *bytes_processed = header_length + tlv_length;
 
-    /* Always return success - this field is optional. */
+    /* The version is valid or was omitted. */
     return(NX_SECURE_X509_SUCCESS);
 }
 
