@@ -336,7 +336,8 @@ set(v6_multicast_build ${IPV6} ${MULTICAST} ${MULTI_INTERFACE})
 set(v6_no_rs_build ${IPV6} ${STATELESS_AC} ${NO_RS})
 set(v6_dhcp_tahi_build ${IPV6} ${ADDRESS_CHANGE_NOTIFY} ${DHCPV6_TAHI} ${TAHI}
                        ${IPV6_PMTU_DISCOVERY})
-set(v6_bsd_raw_build ${IPV6} ${BSD_RAW} ${MULTI_INTERFACE} ${RAW_ALL_STACK})
+set(v6_bsd_raw_build ${IPV6} ${BSD_RAW} ${MULTI_INTERFACE} ${RAW_ALL_STACK}
+    -DNX_BSD_SOCKET_QUEUE_MAX_LIMIT=48)
 set(default_build_coverage -DNX_TAHI_ENABLE -DNX_MAX_PHYSICAL_INTERFACES=4 -DNX_ENABLE_IPV6_PATH_MTU_DISCOVERY)
 set(optimize_build ${default_build_coverage} -O3)
 set(dhcp_default_build_coverage ${default_build_coverage} -DNX_DHCP_CLIENT_USER_CREATE_PACKET_POOL -DNX_DISABLE_ASSERT)
