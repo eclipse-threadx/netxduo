@@ -95,6 +95,12 @@ extern   "C" {
 #endif /* NX_ENABLE_INTERFACE_CAPABILITY */
 #endif /* NX_ENABLE_TCPIP_OFFLOAD */
 
+/* A thread that releases the IP mutex while suspending marks itself suspended
+   after the release, which another core could resume in between.  */
+#if defined(NX_ENABLE_IP_MUTEX_INHERIT) && defined(TX_THREAD_SMP_MAX_CORES)
+#error "NX_ENABLE_IP_MUTEX_INHERIT is not supported with ThreadX SMP."
+#endif /* NX_ENABLE_IP_MUTEX_INHERIT && TX_THREAD_SMP_MAX_CORES */
+
 /* Define symbols for compatibility before and after ThreadX 5.8. */
 #if (((THREADX_MAJOR_VERSION << 8) | THREADX_MINOR_VERSION) >= 0x0508)
 #define NX_CLEANUP_PARAMETER , ULONG suspension_sequence

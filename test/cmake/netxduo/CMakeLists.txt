@@ -263,7 +263,8 @@ set(v6_only_link_cap_build ${IPV6} ${NO_IPV4} ${LINK_CAP})
 set(v6_no_checksum_build ${IPV6} ${DISABLE_TX_CHECKSUM} ${DISABLE_RX_CHECKSUM})
 set(v6_dual_pool_build ${IPV6} ${DUAL_POOL})
 set(v6_packet_pad_build ${IPV6} ${PACKET_PAD})
-set(v6_physical_48_build ${IPV6} ${PHY_HEADER} ${MDNS_NO_SERVER} ${PPPOE} ${PPPOE_CONTROL})
+set(v6_physical_48_build ${IPV6} ${PHY_HEADER} ${MDNS_NO_SERVER} ${PPPOE} ${PPPOE_CONTROL}
+    -DNX_ENABLE_IP_MUTEX_INHERIT)
 set(v6_small_nd_cache_build ${IPV6} ${MULTI_INTERFACE} ${ND_CACHE_LIMIT}
                             ${NO_PURGE_UNUSED_CACHE} ${LARGE_DEST_TABLE})
 set(v6_small_build

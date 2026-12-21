@@ -8,6 +8,7 @@
 /*                                                                         */
 /* SPDX-License-Identifier: MIT                                            */
 /***************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 /* This case tests RTSP with RTP in multicast mode. */
 #include    "tx_api.h"
@@ -188,7 +189,8 @@ a=rtpmap:97 mpeg4-generic/44100/1\r\n\
 a=fmtp:97 SizeLength=13\r\n\
 a=control:trackID=1\r\n";
 
-static UINT video_seq = 0, audio_seq = 0;
+/* Sequence numbers set in each client's PLAY response, indexed by client.  */
+static UINT video_seq[2], audio_seq[2];
 
 #ifdef CTEST
 VOID test_application_define(void *first_unused_memory)
@@ -439,7 +441,7 @@ UCHAR           temp_string[256];
 
             sprintf(temp_string,
                     "RTP-Info: url=rtsp://1.2.3.4:554/live.stream/trackID=0;seq=%d;rtptime=%d,url=rtsp://1.2.3.4:554/live.stream/trackID=1;seq=%d;rtptime=%d",
-                    video_seq, RTP_TIMESTAMP_INIT_VALUE, audio_seq, RTP_TIMESTAMP_INIT_VALUE);
+                    video_seq[0], RTP_TIMESTAMP_INIT_VALUE, audio_seq[0], RTP_TIMESTAMP_INIT_VALUE);
 
             buffer_ptr = strstr(packet_ptr -> nx_packet_prepend_ptr, "RTP-Info");
             if (buffer_ptr == NX_NULL)
@@ -627,7 +629,7 @@ UCHAR           temp_string[256];
 
             sprintf(temp_string,
                     "RTP-Info: url=rtsp://1.2.3.4:554/live.stream/trackID=0;seq=%d;rtptime=%d,url=rtsp://1.2.3.4:554/live.stream/trackID=1;seq=%d;rtptime=%d",
-                    video_seq, RTP_TIMESTAMP_INIT_VALUE, audio_seq, RTP_TIMESTAMP_INIT_VALUE);
+                    video_seq[1], RTP_TIMESTAMP_INIT_VALUE, audio_seq[1], RTP_TIMESTAMP_INIT_VALUE);
 
             buffer_ptr = strstr(packet_ptr -> nx_packet_prepend_ptr, "RTP-Info");
             if (buffer_ptr == NX_NULL)
@@ -832,15 +834,20 @@ UINT rtp_port, rtcp_port;
 static UINT rtsp_play_callback(NX_RTSP_CLIENT *rtsp_client_ptr, UCHAR *uri, UINT uri_length, UCHAR *range_ptr, UINT range_length)
 {
 UINT status;
+UINT index;
+
+    /* Keep each client's values: the other client's PLAY can change the sequence
+       numbers before this client checks its response.  */
+    index = (rtsp_client_ptr -> nx_rtsp_client_socket.nx_tcp_socket_connect_ip.nxd_ip_address.v4 == TEST_CLIENT_0_ADDRESS) ? 0 : 1;
 
     /* Retrieve the sequence number through rtp sender functions */
-    nx_rtp_sender_session_sequence_number_get(&rtp_session_video, &video_seq);
-    nx_rtp_sender_session_sequence_number_get(&rtp_session_audio, &audio_seq);
+    nx_rtp_sender_session_sequence_number_get(&rtp_session_video, &video_seq[index]);
+    nx_rtp_sender_session_sequence_number_get(&rtp_session_audio, &audio_seq[index]);
 
-    status = nx_rtsp_server_rtp_info_set(rtsp_client_ptr, "trackID=0", sizeof("trackID=0") - 1, video_seq, RTP_TIMESTAMP_INIT_VALUE);
+    status = nx_rtsp_server_rtp_info_set(rtsp_client_ptr, "trackID=0", sizeof("trackID=0") - 1, video_seq[index], RTP_TIMESTAMP_INIT_VALUE);
     CHECK_STATUS(0, status);
 
-    status = nx_rtsp_server_rtp_info_set(rtsp_client_ptr, "trackID=1", sizeof("trackID=1") - 1, audio_seq, RTP_TIMESTAMP_INIT_VALUE);
+    status = nx_rtsp_server_rtp_info_set(rtsp_client_ptr, "trackID=1", sizeof("trackID=1") - 1, audio_seq[index], RTP_TIMESTAMP_INIT_VALUE);
     CHECK_STATUS(0, status);
 
     tx_semaphore_put(&semaphore_play);

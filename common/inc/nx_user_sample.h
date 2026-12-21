@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -761,6 +762,13 @@
          NX_LINK_RAW_PACKET_SEND. VLAN APIs are not supported if not found. */
 /*
 #define NX_ENABLE_VLAN
+*/
+
+/* Defined, the IP protection mutex is created with priority inheritance, so a
+   lower-priority thread that holds it runs at the priority of the highest
+   thread waiting for it, such as the IP thread. Not supported with ThreadX SMP.  */
+/*
+#define NX_ENABLE_IP_MUTEX_INHERIT
 */
 
 #endif

@@ -8,6 +8,7 @@
 /*                                                                         */
 /* SPDX-License-Identifier: MIT                                            */
 /***************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 /* This NetX test concentrates on out of order TCP data packets.  */
 
@@ -443,6 +444,11 @@ ULONG           sequence_increment =  1;
             server_socket.nx_tcp_socket_rx_sequence =        0xFFFFFF00 + (sequence_increment & 0xFF);
             server_socket.nx_tcp_socket_rx_sequence_acked =  0xFFFFFF00 + (sequence_increment++ & 0xFF);
         }
+
+        /* Wait for thread 0 to suspend itself before resuming it. With priority
+           inheritance on the IP mutex, thread 0 can still be ready here.  */
+        while ((thread_0.tx_thread_state != TX_SUSPENDED) && (!error_counter))
+            tx_thread_relinquish();
 
         /* Resume thread 0.  */
         tx_thread_resume(&thread_0);
