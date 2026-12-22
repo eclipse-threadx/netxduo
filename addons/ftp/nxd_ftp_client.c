@@ -5049,8 +5049,10 @@ ULONG       temp =        0;
            An example response string follows:
              Entering Extended Passive Mode (|||6446|)  */
 
-        /* Check the length. command + <sp> + passive key word "(|||"*/
-        if (packet_ptr -> nx_packet_length < 8)
+        /* Check the length. command + <sp> + passive key word "(|||". The reply also has to
+           fit in the first packet buffer, because it is parsed as contiguous data.  */
+        if ((packet_ptr -> nx_packet_length < 8) ||
+            (packet_ptr -> nx_packet_length > (ULONG)(packet_ptr -> nx_packet_append_ptr - packet_ptr -> nx_packet_prepend_ptr)))
         {
 
             /* Release the packet.  */
@@ -5108,15 +5110,21 @@ ULONG       temp =        0;
             i++;
         }
 
-        /* At this point we are done with the packet. */
-        nx_packet_release(packet_ptr);
-
-        /* Determine if an error occurred.  */
-        if ((buffer_ptr[i] != '|') || (data_port == 0))
+        /* Determine if an error occurred. The delimiter has to be part of the reply.  */
+        if ((i >= packet_ptr -> nx_packet_length) || (buffer_ptr[i] != '|') || (data_port == 0))
         {
 
             /* Set the error status.  */
-            return(NX_FTP_INVALID_COMMAND);
+            status =  NX_FTP_INVALID_COMMAND;
+        }
+
+        /* At this point we are done with the packet. */
+        nx_packet_release(packet_ptr);
+
+        /* Check for an invalid reply.  */
+        if (status != NX_SUCCESS)
+        {
+            return(status);
         }
 
         /* Save the passive IP address and  data port.  */
@@ -5141,13 +5149,22 @@ ULONG       temp =        0;
             return(NX_FTP_EXPECTED_2XX_CODE);
         }
 
+        /* The reply is parsed as contiguous data, so it has to fit in the first packet buffer.  */
+        if (packet_ptr -> nx_packet_length > (ULONG)(packet_ptr -> nx_packet_append_ptr - packet_ptr -> nx_packet_prepend_ptr))
+        {
+
+            /* Release the packet.  */
+            nx_packet_release(packet_ptr);
+            return(NX_FTP_INVALID_COMMAND);
+        }
+
         /* Now parse the address and port for the Client to connect to on the data socket.
            IP address and port are comma delimited and port number is the last two numbers,
            PASV port = (p1 * 256) + p2.  */
 
         /* Skip non numeric text and whitespace.  */
         i = 3;
-        while (((buffer_ptr[i] > '9') || (buffer_ptr[i] < '0')) && (i < packet_ptr -> nx_packet_length))
+        while ((i < packet_ptr -> nx_packet_length) && ((buffer_ptr[i] > '9') || (buffer_ptr[i] < '0')))
         {
             i++;
         }
@@ -5262,15 +5279,22 @@ ULONG       temp =        0;
         data_port =  (data_port << 8) & 0xFFFFFFFF;
         data_port =  data_port | (temp & 0xFF);
 
-        /* At this point we are done with the packet. */
-        nx_packet_release(packet_ptr);
-
-        /* Determine if an error occurred.  */
-        if ((status != NX_SUCCESS) || (buffer_ptr[i] != 13) || (commas != 5) || (ip_address == 0) || (data_port == 0))
+        /* Determine if an error occurred. The CR has to be part of the reply.  */
+        if ((status != NX_SUCCESS) || (i >= packet_ptr -> nx_packet_length) || (buffer_ptr[i] != 13) ||
+            (commas != 5) || (ip_address == 0) || (data_port == 0))
         {
 
             /* Set the error status.  */
-            return NX_FTP_INVALID_COMMAND;
+            status =  NX_FTP_INVALID_COMMAND;
+        }
+
+        /* At this point we are done with the packet. */
+        nx_packet_release(packet_ptr);
+
+        /* Check for an invalid reply.  */
+        if (status != NX_SUCCESS)
+        {
+            return(status);
         }
 
         /* Connect the data socket to the control connection's peer, as the IPv6 path does, so a
