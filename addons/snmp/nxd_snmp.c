@@ -17036,11 +17036,13 @@ INT         buffer_length;
     response_packet_ptr -> nx_packet_length =  (ULONG)(response_buffer_ptr - response_packet_ptr -> nx_packet_prepend_ptr);
     response_packet_ptr -> nx_packet_append_ptr =  response_buffer_ptr;
 
+    /* Update the received byte count while the agent still owns the request packet.  */
+    agent_ptr -> nx_snmp_agent_total_bytes_received +=  packet_ptr -> nx_packet_length;
+
     /* Release the original request packet.  */
     nx_packet_release(packet_ptr);
 
     /* Update various statistics.  */
-    agent_ptr -> nx_snmp_agent_total_bytes_received +=  packet_ptr -> nx_packet_length;
     agent_ptr -> nx_snmp_agent_total_bytes_sent +=      response_packet_ptr -> nx_packet_length;
     if (request_type == NX_SNMP_ANS1_GET_REQUEST)
         agent_ptr -> nx_snmp_agent_get_requests++;
@@ -19855,11 +19857,13 @@ INT         buffer_length;
         }
     }
 
+    /* Update the received byte count while the agent still owns the request packet.  */
+    agent_ptr -> nx_snmp_agent_total_bytes_received +=  packet_ptr -> nx_packet_length;
+
     /* Release the original request packet.  */
     nx_packet_release(packet_ptr);
 
     /* Update various statistics.  */
-    agent_ptr -> nx_snmp_agent_total_bytes_received +=  packet_ptr -> nx_packet_length;
     agent_ptr -> nx_snmp_agent_total_bytes_sent +=      response_packet_ptr -> nx_packet_length;
     if (request_type == NX_SNMP_ANS1_GET_REQUEST)
         agent_ptr -> nx_snmp_agent_get_requests++;
