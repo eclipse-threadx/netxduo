@@ -3980,8 +3980,8 @@ UINT is_last_code;
             /* Keep track of the number of separators in the buffer */
             /* OD0A marks the end of a line usually in SMTP */
 
-            /* Did we hit a line terminator that lies within the buffer?  */
-            if (((i + 1) < buffer_length) && (*buffer == 0x0D) && (*(buffer + 1) == 0x0A))
+            /* Did we hit a line terminator?  */
+            if ((*buffer == 0x0D) && (*(buffer + 1) == 0x0A))
             {
 
                 /* Yes, Update the count of separators.  */
