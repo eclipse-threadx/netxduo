@@ -938,6 +938,7 @@ void    netx_dhcp_server_test_application_define(void *);
 void    netx_dhcp_server_second_interface_test_application_define(void *);
 void    netx_dhcp_server_options_test_application_define(void *);
 void    netx_dhcp_server_small_packet_payload_test_application_define(void *);
+void    netx_dhcp_server_short_request_test_application_define(void *);
 
 void    netx_dhcpv6_basic_test_application_define(void *);
 void    netx_dhcpv6_extended_api_test_application_define(void *);
@@ -2192,6 +2193,7 @@ TEST_ENTRY  test_control_tests[] =
     {netx_dhcp_server_second_interface_test_application_define, TEST_TIMEOUT_LOW},
     {netx_dhcp_server_options_test_application_define, TEST_TIMEOUT_LOW},
     {netx_dhcp_server_small_packet_payload_test_application_define, TEST_TIMEOUT_LOW},
+    {netx_dhcp_server_short_request_test_application_define, TEST_TIMEOUT_LOW},
     
     {netx_dhcpv6_basic_test_application_define, TEST_TIMEOUT_LOW},
     {netx_dhcpv6_extended_api_test_application_define, TEST_TIMEOUT_LOW},        
