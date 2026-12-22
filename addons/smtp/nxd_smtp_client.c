@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 /**************************************************************************/
 /**************************************************************************/
@@ -4033,6 +4034,14 @@ UINT is_last_code;
             buffer++;
             i++;
         }
+    }
+
+    /* Are the three digits of a reply code and the character after them within the buffer?  */
+    if ((i < 3) || (i >= buffer_length))
+    {
+
+        /* No, there is no 250 code to check.  */
+        return NX_SUCCESS;
     }
 
     /* Determine if this is the last 250 in the message (e.g. followed by a space, not hyphen) */
