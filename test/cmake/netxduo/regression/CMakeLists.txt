@@ -44,6 +44,7 @@ if("-DNX_BSD_ENABLE" IN_LIST ${CMAKE_BUILD_TYPE})
       ${SOURCE_DIR}/bsd_test/netx_bsd_inet_addr_pton_test.c
       ${SOURCE_DIR}/bsd_test/netx_bsd_tcp_accept_blocking_test.c
       ${SOURCE_DIR}/bsd_test/netx_bsd_udp_basic_blocking_test.c
+      ${SOURCE_DIR}/bsd_test/netx_bsd_udp_rcvbuf_test.c
       ${SOURCE_DIR}/bsd_test/netx_bsd_tcp_basic_nonblocking_test.c
       ${SOURCE_DIR}/bsd_test/netx_bsd_tcp_servers_shared_port_test.c
       ${SOURCE_DIR}/bsd_test/netx_bsd_tcp_getsockname_test.c
@@ -146,6 +147,7 @@ set(dns_test_cases
     ${SOURCE_DIR}/dns_test/netx_dns_function_test.c
     ${SOURCE_DIR}/dns_test/netx_dns_request_a_response_cname_a_smtp_live_com_test.c
     ${SOURCE_DIR}/dns_test/netx_dns_invalid_name_unencode_test.c
+    ${SOURCE_DIR}/dns_test/netx_dns_ptr_host_name_buffer_test.c
     ${SOURCE_DIR}/dns_test/netx_dns_invalid_resource_get_test.c
     ${SOURCE_DIR}/dns_test/netx_dns_abnormal_packet_test.c
     ${SOURCE_DIR}/dns_test/netx_dns_source_port_test.c
@@ -209,6 +211,7 @@ set(http_test_cases
     ${SOURCE_DIR}/http_test/netx_http_status_404_test.c
     ${SOURCE_DIR}/http_test/netx_http_basic_test.c
     ${SOURCE_DIR}/http_test/netx_http_basic_authenticate_test.c
+    ${SOURCE_DIR}/http_test/netx_http_basic_authenticate_decode_fail_test.c
     ${SOURCE_DIR}/http_test/netx_http_get_content_length_test.c
     ${SOURCE_DIR}/http_test/netx_http_request_in_multiple_packets_test.c
     ${SOURCE_DIR}/http_test/netx_http_head_basic_test.c
@@ -285,6 +288,7 @@ set(netxduo_test_cases
     ${SOURCE_DIR}/netxduo_test/netx_arp_nxe_api_test.c
     ${SOURCE_DIR}/netxduo_test/netx_8_02_test.c
     ${SOURCE_DIR}/netxduo_test/netx_ipv6_prefix_test.c
+    ${SOURCE_DIR}/netxduo_test/netx_ipv6_prefix_length_bound_test.c
     ${SOURCE_DIR}/netxduo_test/netx_11_26_test.c
     ${SOURCE_DIR}/netxduo_test/netx_tcp_socket_unaccept_test.c
     ${SOURCE_DIR}/netxduo_test/netx_6_28_test.c
@@ -498,6 +502,7 @@ set(netxduo_test_cases
     ${SOURCE_DIR}/netxduo_test/netx_9_18_test.c
     ${SOURCE_DIR}/netxduo_test/netx_12_19_test.c
     ${SOURCE_DIR}/netxduo_test/netx_ip_driver_deferred_test.c
+    ${SOURCE_DIR}/netxduo_test/netx_ip_mutex_inherit_suspend_test.c
     ${SOURCE_DIR}/netxduo_test/netx_udp_tunnel_ipv4_ipv4_basic_test.c
     ${SOURCE_DIR}/netxduo_test/netx_9_21_02_test.c
     ${SOURCE_DIR}/netxduo_test/netx_udp_packet_receive_test.c
@@ -867,6 +872,7 @@ set(ppp_test_cases
     ${SOURCE_DIR}/ppp_test/netx_ppp_LCP_invalid_packet_test.c
     ${SOURCE_DIR}/ppp_test/netx_ppp_IPCP_abnormal_packet_test.c
     ${SOURCE_DIR}/ppp_test/netx_ppp_IPCP_nak_test.c
+    ${SOURCE_DIR}/ppp_test/netx_ppp_IPCP_dns_reject_test.c
     ${SOURCE_DIR}/ppp_test/netx_ppp_IPCP_option_bounds_test.c
     ${SOURCE_DIR}/ppp_test/netx_ppp_IPCP_retransmit_test.c
     ${SOURCE_DIR}/ppp_test/netx_ppp_pap_basic_test.c
@@ -951,6 +957,7 @@ set(snmp_test_cases
     ${SOURCE_DIR}/snmp_test/netx_snmp_v3_encrypt_pdu_buffer_overwrite_test.c
     ${SOURCE_DIR}/snmp_test/netx_snmp_v3_encrypt_pdu_padding_buffer_overwrite_test.c
     ${SOURCE_DIR}/snmp_test/netx_snmp_v3_object_id_buffer_overwrite_test.c
+    ${SOURCE_DIR}/snmp_test/netx_snmp_v3_user_name_bounds_test.c
     ${SOURCE_DIR}/snmp_test/netx_snmp_setget_integers_test.c
     ${SOURCE_DIR}/snmp_test/netx_snmp_setget_octet_strings_test.c
     ${SOURCE_DIR}/snmp_test/netx_snmp_setget_ip_address_test.c
@@ -1409,4 +1416,12 @@ foreach(test_case ${test_cases})
   target_link_libraries(${test_name} PRIVATE test_utility)
   add_test(${CMAKE_BUILD_TYPE}::${test_name} ${test_name})
 endforeach()
+
+if(NETXDUO_ASSERT_TESTS)
+  add_executable(netx_assert_tcp_route_test ${SOURCE_DIR}/netxduo_test/netx_assert_tcp_route_test.c)
+  target_include_directories(netx_assert_tcp_route_test PRIVATE ../assertions)
+  target_link_libraries(netx_assert_tcp_route_test PRIVATE test_utility)
+  add_test(NAME ${CMAKE_BUILD_TYPE}::netx_assert_tcp_route_test COMMAND netx_assert_tcp_route_test)
+  set_tests_properties(${CMAKE_BUILD_TYPE}::netx_assert_tcp_route_test PROPERTIES TIMEOUT 15)
+endif()
 # Portions of this file were generated with AI assistance.

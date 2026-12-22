@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -200,7 +201,11 @@ TX_THREAD *current_thread;
 #endif /* NX_ENABLE_DUAL_PACKET_POOL */
 
     /* Create the internal IP protection mutex.  */
+#ifdef NX_ENABLE_IP_MUTEX_INHERIT
+    tx_mutex_create(&(ip_ptr -> nx_ip_protection), name, TX_INHERIT);
+#else
     tx_mutex_create(&(ip_ptr -> nx_ip_protection), name, TX_NO_INHERIT);
+#endif /* NX_ENABLE_IP_MUTEX_INHERIT */
 
     /* Create the internal IP event flag object.  */
     tx_event_flags_create(&(ip_ptr -> nx_ip_events), name);

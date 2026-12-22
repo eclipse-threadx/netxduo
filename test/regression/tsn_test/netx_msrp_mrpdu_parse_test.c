@@ -128,8 +128,8 @@ static UCHAR attribute_length_get(UCHAR type)
     }
 }
 
-/* Parse the first length bytes of mrpdu, placed offset bytes into a buffer of 0xFF bytes.  */
-static UINT mrpdu_parse(UINT length, UINT offset)
+/* Parse the first length bytes of mrpdu with the supplied MRP context. */
+static UINT mrpdu_parse_with_context(NX_MRP *mrp_ptr, UINT length, UINT offset)
 {
 NX_PACKET *packet_ptr;
 UINT       status;
@@ -147,11 +147,17 @@ UINT       status;
     packet_ptr -> nx_packet_append_ptr = packet_ptr -> nx_packet_prepend_ptr + length;
     packet_ptr -> nx_packet_length = length;
 
-    status = nx_msrp_mrpdu_parse(&mrp, &msrp.nx_msrp_participant, packet_ptr);
+    status = nx_msrp_mrpdu_parse(mrp_ptr, &msrp.nx_msrp_participant, packet_ptr);
 
     nx_packet_release(packet_ptr);
 
     return(status);
+}
+
+/* Parse an MRPDU using the test participant's MRP context. */
+static UINT mrpdu_parse(UINT length, UINT offset)
+{
+    return(mrpdu_parse_with_context(&mrp, length, offset));
 }
 
 /* Parse length bytes and check the status and the number of attributes created.  */
@@ -170,6 +176,254 @@ static void mrpdu_check(UINT length, UINT offset, UINT expected_status, UINT exp
     }
 
     attribute_table_reset();
+}
+
+/* Compare the packed MRPDU with the expected wire octets. */
+static void mrpdu_pack_check(UINT length, UINT expected_status)
+{
+NX_PACKET *packet_ptr;
+UINT       status;
+
+    if (nx_packet_allocate(&pool_0, &packet_ptr, NX_RECEIVE_PACKET, NX_NO_WAIT) != NX_SUCCESS)
+    {
+        error_counter++;
+        return;
+    }
+
+    status = nx_msrp_mrpdu_pack(&mrp, &msrp.nx_msrp_participant, packet_ptr);
+    if ((status != expected_status) || (packet_ptr -> nx_packet_length != length) ||
+        ((status == NX_MSRP_SUCCESS) && (memcmp(packet_ptr -> nx_packet_prepend_ptr, mrpdu, length) != 0)))
+    {
+        error_counter++;
+    }
+    nx_packet_release(packet_ptr);
+}
+
+/* Check FirstValue fields and the events following two adjacent Talker Advertise declarations. */
+static void talker_wire_check(void)
+{
+static const UCHAR first_value[NX_MSRP_TALKER_ADVERTISE_ATTRIBUTE_LENGTH] = {
+    0x02U, 0U, 0U, 0U, 0U, 1U, 0U, 1U, 0x91U, 0xE0U, 0xF0U, 0U, 0U, 1U,
+    0x01U, 0x23U, 0x03U, 0xE8U, 0x00U, 0x04U, 0xB0U, 0x01U, 0x23U, 0x45U, 0x67U
+};
+NX_MRP_ATTRIBUTE         *attribute;
+NX_MSRP_TALKER_ADVERTISE *talker;
+UINT                      index;
+UINT                      length;
+UINT                      i;
+
+    mrpdu[0] = NX_MRP_MSRP_PROTOCOL_VERSION;
+    index = message_add(1, NX_MSRP_TALKER_ADVERTISE_VECTOR, sizeof(first_value), sizeof(first_value) + 5U, 0U);
+    memcpy(&mrpdu[7], first_value, sizeof(first_value));
+    length = message_add(index, NX_MSRP_TALKER_ADVERTISE_VECTOR, sizeof(first_value), sizeof(first_value) + 5U, 0U);
+    memcpy(&mrpdu[index + 6U], first_value, sizeof(first_value));
+    mrpdu[index + 6U + 7U] = 2U;  /* Consecutive StreamID. */
+    mrpdu[index + 6U + 13U] = 2U; /* Consecutive destination. */
+    mrpdu[index + 6U + 19U] = 8U; /* Independent traffic specification. */
+    mrpdu[index + 6U + 20U] = 0x60U;
+
+    index = message_add(length, NX_MSRP_TALKER_LISTENER_VECTOR, NX_MSRP_LISTENER_ATTRIBUTE_LENGTH,
+                        list_length_get(NX_MSRP_TALKER_LISTENER_VECTOR), 2U);
+    mrpdu[length + 6U + NX_MSRP_LISTENER_ATTRIBUTE_LENGTH + 1U] = 0x80U;
+    length = message_add(index, NX_MSRP_TALKER_DOMAIN_VECTOR, NX_MSRP_DOMAIN_ATTRIBUTE_LENGTH,
+                         list_length_get(NX_MSRP_TALKER_DOMAIN_VECTOR), 6U);
+    mrpdu[index + 7U] = 3U;
+    mrpdu[index + 9U] = 2U;
+    memset(&mrpdu[length], 0, 2);
+    length += 2U;
+
+    if ((mrpdu_parse(length, MRPDU_OFFSET_TAGGED) != NX_MSRP_SUCCESS) || (attribute_count() != 4U))
+    {
+        error_counter++;
+        attribute_table_reset();
+        return;
+    }
+
+    attribute = msrp.nx_msrp_participant.inused_head;
+    talker = &((NX_MSRP_ATTRIBUTE *)attribute) -> msrp_attribute_union.talker_advertise;
+    if ((talker -> vlan_identifier != 0x123U) || (talker -> max_frame_size != 1000U) ||
+        (talker -> max_interval_frames != 4U) || (talker -> priority != 5U) ||
+        (talker -> rank != 1U) || (talker -> reserved != 0U) ||
+        (talker -> accumulated_latency != 0x01234567U) || (attribute -> registrar.state != NX_MRP_REGISTRAR_STATE_IN))
+    {
+        error_counter++;
+    }
+
+    /* Each sorted declaration is emitted with its own complete FirstValue. */
+    for (i = 0U; i < 4U; i++)
+    {
+        attribute -> applicant.action = NX_MRP_ACTION_SN;
+        attribute = attribute -> next;
+    }
+    mrpdu_pack_check(length, NX_MSRP_SUCCESS);
+    attribute_table_reset();
+}
+
+/* Check event decoding, and continuation after a Talker Failed declaration. */
+static void event_wire_check(void)
+{
+NX_MRP_ATTRIBUTE  *attribute;
+NX_MSRP_ATTRIBUTE *listener;
+UINT               index;
+UINT               domain_index;
+UINT               length;
+
+    index = message_add(1, NX_MSRP_TALKER_FAILED_VECTOR, NX_MSRP_TALKER_FAILED_ATTRIBUTE_LENGTH,
+                        list_length_get(NX_MSRP_TALKER_FAILED_VECTOR), 6U);
+    domain_index = message_add(index, NX_MSRP_TALKER_LISTENER_VECTOR, NX_MSRP_LISTENER_ATTRIBUTE_LENGTH,
+                               list_length_get(NX_MSRP_TALKER_LISTENER_VECTOR), 2U);
+    mrpdu[index + 6U + NX_MSRP_LISTENER_ATTRIBUTE_LENGTH + 1U] = 0x80U;
+    length = message_add(domain_index, NX_MSRP_TALKER_DOMAIN_VECTOR, NX_MSRP_DOMAIN_ATTRIBUTE_LENGTH,
+                         list_length_get(NX_MSRP_TALKER_DOMAIN_VECTOR), 6U);
+    mrpdu[domain_index + 9U] = 2U;
+    if ((mrpdu_parse(length, MRPDU_OFFSET) != NX_MSRP_SUCCESS) || (attribute_count() != 2U))
+    {
+        error_counter++;
+        attribute_table_reset();
+        return;
+    }
+
+    listener = (NX_MSRP_ATTRIBUTE *)msrp.nx_msrp_participant.inused_head;
+    attribute = listener -> mrp_attribute.next;
+    if ((listener -> mrp_attribute.attribute_type != NX_MSRP_TALKER_LISTENER_VECTOR) ||
+        (listener -> msrp_attribute_union.listener.fourpacked_event != NX_MSRP_FOURPACKED_READY) ||
+        (listener -> mrp_attribute.registrar.state != NX_MRP_REGISTRAR_STATE_IN) ||
+        (attribute -> registrar.state != NX_MRP_REGISTRAR_STATE_IN))
+    {
+        error_counter++;
+    }
+
+    /* A Leave changes the Domain registration even when its last value byte stays the same. */
+    mrpdu[domain_index + 6U + NX_MSRP_DOMAIN_ATTRIBUTE_LENGTH] = 215U;
+    if ((mrpdu_parse(length, MRPDU_OFFSET) != NX_MSRP_SUCCESS) ||
+        (attribute -> registrar.state != NX_MRP_REGISTRAR_STATE_LV))
+    {
+        error_counter++;
+    }
+    attribute_table_reset();
+
+    length = message_add(1, NX_MSRP_TALKER_DOMAIN_VECTOR, NX_MSRP_DOMAIN_ATTRIBUTE_LENGTH,
+                         list_length_get(NX_MSRP_TALKER_DOMAIN_VECTOR), 6U);
+    mrpdu[7U + NX_MSRP_DOMAIN_ATTRIBUTE_LENGTH] = 216U;
+    mrpdu_check(length, MRPDU_OFFSET, NX_INVALID_PACKET, 0);
+
+    /* A nonzero high part cannot turn a multi-value vector into a single-value vector. */
+    mrpdu[7U + NX_MSRP_DOMAIN_ATTRIBUTE_LENGTH] = 0U;
+    mrpdu[5] = 1U;
+    mrpdu[6] = 0U;
+    mrpdu_check(length, MRPDU_OFFSET, NX_MSRP_NOT_SUPPORTED, 0);
+
+    mrpdu[5] = 0U;
+    mrpdu[6] = 1U;
+    mrpdu[1] = NX_MSRP_TALKER_DOMAIN_VECTOR + 1U;
+    mrpdu_check(length, MRPDU_OFFSET, NX_MSRP_ATTRIBUTE_TYPE_ERROR, 0);
+    mrpdu[1] = NX_MSRP_TALKER_DOMAIN_VECTOR;
+    mrpdu[2] = NX_MSRP_DOMAIN_ATTRIBUTE_LENGTH - 1U;
+    mrpdu_check(length, MRPDU_OFFSET, NX_INVALID_PACKET, 0);
+
+    /* A LeaveAll vector still applies its AttributeEvent. */
+    msrp.listener_enable = 1U;
+    msrp.nx_msrp_participant.indication_function = NX_NULL;
+    mrpdu[2] = NX_MSRP_DOMAIN_ATTRIBUTE_LENGTH;
+    mrpdu[5] = 0x20U;
+    if ((mrpdu_parse(length, MRPDU_OFFSET) != NX_MSRP_SUCCESS) ||
+        (attribute_count() != 1U) ||
+        (msrp.nx_msrp_participant.inused_head -> registrar.state != NX_MRP_REGISTRAR_STATE_IN))
+    {
+        error_counter++;
+    }
+    mrpdu[5] = 0U;
+    mrpdu[7U + NX_MSRP_DOMAIN_ATTRIBUTE_LENGTH] = (UCHAR)(NX_MRP_EVENT_RIN * 36U);
+    if (mrpdu_parse_with_context(NX_NULL, length, MRPDU_OFFSET) != NX_INVALID_PARAMETERS)
+    {
+        error_counter++;
+    }
+    attribute_table_reset();
+    msrp.listener_enable = 0U;
+    msrp.nx_msrp_participant.indication_function = nx_msrp_indication_process;
+}
+
+/* Check that the packer returns the allocation error when an append cannot grow the packet. */
+static void pack_pool_empty_check(void)
+{
+NX_PACKET *packets[4];
+UINT       count = 0U;
+UINT       status;
+
+    while ((count < 4U) && (nx_packet_allocate(&pool_0, &packets[count], NX_RECEIVE_PACKET, NX_NO_WAIT) == NX_SUCCESS))
+    {
+        count++;
+    }
+    if (count != 0U)
+    {
+        packets[0] -> nx_packet_append_ptr = packets[0] -> nx_packet_data_end;
+        packets[0] -> nx_packet_length =
+            (ULONG)(packets[0] -> nx_packet_append_ptr - packets[0] -> nx_packet_prepend_ptr);
+        status = nx_msrp_mrpdu_pack(&mrp, &msrp.nx_msrp_participant, packets[0]);
+#ifdef NX_DISABLE_PACKET_CHAIN
+        if (status != NX_SIZE_ERROR)
+#else
+        if (status != NX_NO_PACKET)
+#endif
+        {
+            error_counter++;
+        }
+    }
+    else
+    {
+        error_counter++;
+    }
+    while (count != 0U)
+    {
+        count--;
+        nx_packet_release(packets[count]);
+    }
+}
+
+/* Check an idle participant, empty LeaveAll vectors and packing error propagation. */
+static void leaveall_wire_check(void)
+{
+static const UCHAR types[] = {NX_MSRP_TALKER_ADVERTISE_VECTOR, NX_MSRP_TALKER_LISTENER_VECTOR,
+                              NX_MSRP_TALKER_DOMAIN_VECTOR};
+NX_MSRP_ATTRIBUTE entries[3];
+UINT              i;
+UINT              start;
+UINT              length = 1U;
+UCHAR             attribute_length;
+
+    memset(entries, 0, sizeof(entries));
+    msrp.nx_msrp_participant.inused_head = &entries[0].mrp_attribute;
+    for (i = 0U; i < 3U; i++)
+    {
+        entries[i].mrp_attribute.attribute_type = types[i];
+    }
+    entries[0].mrp_attribute.next = &entries[1].mrp_attribute;
+    entries[1].mrp_attribute.next = &entries[2].mrp_attribute;
+    entries[2].mrp_attribute.applicant.action = NX_MRP_ACTION_SLA;
+    mrpdu_pack_check(0U, NX_MSRP_WAIT);
+
+    msrp.nx_msrp_participant.leaveall.action = NX_MRP_ACTION_SLA;
+    for (i = 0U; i < 3U; i++)
+    {
+        start = length;
+        attribute_length = attribute_length_get(types[i]);
+        length = message_add(start, types[i], attribute_length, (UINT)attribute_length + 4U, 0U);
+        mrpdu[start + 4U] = 0x20U;
+        mrpdu[start + 5U] = 0U;
+    }
+    memset(&mrpdu[length], 0, 2U);
+    mrpdu_pack_check(length + 2U, NX_MSRP_SUCCESS);
+
+    entries[0].mrp_attribute.attribute_type = NX_MSRP_TALKER_FAILED_VECTOR;
+    mrpdu_pack_check(0U, NX_MSRP_ATTRIBUTE_TYPE_ERROR);
+    entries[0].mrp_attribute.attribute_type = NX_MSRP_TALKER_ADVERTISE_VECTOR;
+    msrp.nx_msrp_participant.leaveall.action = NX_MRP_ACTION_NULL;
+
+    entries[0].mrp_attribute.applicant.action = NX_MRP_ACTION_SJ;
+    mrpdu_pack_check(0U, NX_INVALID_PARAMETERS);
+    entries[0].mrp_attribute.applicant.action = NX_MRP_ACTION_SN;
+    pack_pool_empty_check();
+    msrp.nx_msrp_participant.inused_head = NX_NULL;
 }
 
 #ifdef CTEST
@@ -209,6 +463,7 @@ UINT       i;
 
     nx_msrp_init(&msrp);
     mrp.list_head = &msrp.nx_msrp_participant;
+    mrp.pkt_pool = &pool_0;
 
     /* An empty packet.  */
     mrpdu_check(0, MRPDU_OFFSET, NX_INVALID_PACKET, 0);
@@ -313,14 +568,14 @@ UINT       i;
     }
 #endif /* NX_DISABLE_PACKET_CHAIN */
 
-    /* A well-formed Talker Failed message passes the length checks.  */
+    /* A well-formed Talker Failed message creates no registration. */
     length = message_add(1, NX_MSRP_TALKER_FAILED_VECTOR, NX_MSRP_TALKER_FAILED_ATTRIBUTE_LENGTH,
                          list_length_get(NX_MSRP_TALKER_FAILED_VECTOR), 6);
-    if (mrpdu_parse(length, MRPDU_OFFSET) == NX_INVALID_PACKET)
-    {
-        error_counter++;
-    }
-    attribute_table_reset();
+    mrpdu_check(length, MRPDU_OFFSET, NX_MSRP_SUCCESS, 0);
+
+    talker_wire_check();
+    event_wire_check();
+    leaveall_wire_check();
 
     if (error_counter)
     {

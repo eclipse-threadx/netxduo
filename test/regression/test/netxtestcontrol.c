@@ -704,6 +704,7 @@ void    netx_http_head_basic_test_application_define(void *);
 void    netx_http_post_basic_test_application_define(void *);
 void    netx_http_delete_basic_test_application_define(void *);
 void    netx_http_basic_authenticate_test_application_define(void *);
+void    netx_http_basic_authenticate_decode_fail_test_application_define(void *);
 void    netx_http_status_404_test_application_define(void *);
 void    netx_http_multipart_fragment_test_application_define(void *);
 void    netx_http_multipart_underflow_test_application_define(void *);
@@ -785,6 +786,7 @@ void    netx_ppp_LCP_invalid_packet_test_application_define(void *);
 void    netx_ppp_IPCP_abnormal_packet_test_application_define(void *);
 void    netx_ppp_IPCP_nak_test_application_define(void *);
 void    netx_ppp_IPCP_option_bounds_test_application_define(void *);
+void    netx_ppp_IPCP_dns_reject_test_application_define(void *);
 void    netx_ppp_IPCP_retransmit_test_application_define(void *);
 void    netx_ppp_pap_basic_test_application_define(void *);
 void    netx_ppp_pfc_option_test_application_define(void *);
@@ -881,6 +883,7 @@ void    netx_snmp_v3_decrypt_pdu_buffer_overwrite_test_application_define(void *
 void    netx_snmp_v3_encrypt_pdu_buffer_overwrite_test_application_define(void *);
 void    netx_snmp_v3_encrypt_pdu_padding_buffer_overwrite_test_application_define(void *);
 void    netx_snmp_v3_object_id_buffer_overwrite_test_application_define(void *);
+void    netx_snmp_v3_user_name_bounds_test_application_define(void *);
 
 void    netx_snmp_setget_integers_test_application_define(void *);
 void    netx_snmp_setget_octet_strings_test_application_define(void *);
@@ -993,6 +996,7 @@ void    netx_dns_function_test_application_define(void *);
 void    netx_dns_nxe_api_test_application_define(void *);
 void    netx_dns_request_a_response_cname_a_smtp_live_com_test_application_define(void *);
 void    netx_dns_invalid_name_unencode_test_application_define(void *);
+void    netx_dns_ptr_host_name_buffer_test_application_define(void *);
 void    netx_dns_invalid_resource_get_test_application_define(void *);
 void    netx_dns_abnormal_packet_test_application_define(void *);
 void    netx_dns_source_port_test_application_define(void *);
@@ -1986,6 +1990,7 @@ TEST_ENTRY  test_control_tests[] =
     {netx_http_basic_test_application_define, TEST_TIMEOUT_LOW},
     {netx_http_status_404_test_application_define, TEST_TIMEOUT_LOW},
     {netx_http_basic_authenticate_test_application_define, TEST_TIMEOUT_LOW},
+    {netx_http_basic_authenticate_decode_fail_test_application_define, TEST_TIMEOUT_LOW},
     {netx_http_delete_basic_test_application_define, TEST_TIMEOUT_LOW},
     {netx_http_post_basic_test_application_define, TEST_TIMEOUT_LOW},
     {netx_http_head_basic_test_application_define, TEST_TIMEOUT_LOW},
@@ -2066,6 +2071,7 @@ TEST_ENTRY  test_control_tests[] =
     {netx_ppp_IPCP_abnormal_packet_test_application_define, TEST_TIMEOUT_LOW},
     {netx_ppp_IPCP_nak_test_application_define, TEST_TIMEOUT_LOW},
     {netx_ppp_IPCP_option_bounds_test_application_define, TEST_TIMEOUT_LOW},
+    {netx_ppp_IPCP_dns_reject_test_application_define, TEST_TIMEOUT_LOW},
     {netx_ppp_IPCP_retransmit_test_application_define, TEST_TIMEOUT_LOW},
     {netx_ppp_pap_basic_test_application_define, TEST_TIMEOUT_LOW},
     {netx_ppp_pfc_option_test_application_define, TEST_TIMEOUT_LOW},
@@ -2243,6 +2249,7 @@ TEST_ENTRY  test_control_tests[] =
     {netx_dns_function_test_application_define, TEST_TIMEOUT_MID},
     {netx_dns_request_a_response_cname_a_smtp_live_com_test_application_define, TEST_TIMEOUT_MID},
     {netx_dns_invalid_name_unencode_test_application_define, TEST_TIMEOUT_LOW},
+    {netx_dns_ptr_host_name_buffer_test_application_define, TEST_TIMEOUT_LOW},
     {netx_dns_invalid_resource_get_test_application_define, TEST_TIMEOUT_MID},
     {netx_dns_abnormal_packet_test_application_define, TEST_TIMEOUT_LOW},
     {netx_dns_source_port_test_application_define, TEST_TIMEOUT_LOW},
@@ -2366,6 +2373,7 @@ TEST_ENTRY  test_control_tests[] =
     {netx_snmp_v3_encrypt_pdu_buffer_overwrite_test_application_define, TEST_TIMEOUT_LOW},
     {netx_snmp_v3_encrypt_pdu_padding_buffer_overwrite_test_application_define, TEST_TIMEOUT_LOW},
     {netx_snmp_v3_object_id_buffer_overwrite_test_application_define, TEST_TIMEOUT_LOW},
+    {netx_snmp_v3_user_name_bounds_test_application_define, TEST_TIMEOUT_LOW},
 
     {netx_snmp_setget_integers_test_application_define, TEST_TIMEOUT_LOW},
     {netx_snmp_setget_octet_strings_test_application_define, TEST_TIMEOUT_LOW},

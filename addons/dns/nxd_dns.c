@@ -9,6 +9,7 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+// Portions of this file were generated with AI assistance.
 
 /**************************************************************************/
 /**************************************************************************/
@@ -7040,7 +7041,7 @@ UINT        length, index;
     }
 
     /* Clear the host name buffer.  */
-    memset(host_name_ptr, 0, sizeof(host_name_buffer_size));
+    memset(host_name_ptr, 0, host_name_buffer_size);
 
     /* Get the protection mutex to make sure no other thread interferes.  */
     status =  tx_mutex_get(&(dns_ptr -> nx_dns_mutex), wait_option);
@@ -9206,6 +9207,9 @@ UINT                 mname_string_length;
 
                 /* Set the cname string.  */
                 memcpy((char *)buffer_prepend_ptr, (char *)p -> nx_dns_rr_rdata.nx_dns_rr_rdata_ptr.nx_dns_rr_ptr_name, name_string_length); /* Use case of memcpy is verified. */
+
+                /* NULL-terminate the string, whatever the buffer held before.  */
+                buffer_prepend_ptr[name_string_length] = NX_NULL;
 
                 /* Return success.  */
                 return (NX_DNS_SUCCESS);

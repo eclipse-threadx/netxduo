@@ -263,7 +263,8 @@ set(v6_only_link_cap_build ${IPV6} ${NO_IPV4} ${LINK_CAP})
 set(v6_no_checksum_build ${IPV6} ${DISABLE_TX_CHECKSUM} ${DISABLE_RX_CHECKSUM})
 set(v6_dual_pool_build ${IPV6} ${DUAL_POOL})
 set(v6_packet_pad_build ${IPV6} ${PACKET_PAD})
-set(v6_physical_48_build ${IPV6} ${PHY_HEADER} ${MDNS_NO_SERVER} ${PPPOE} ${PPPOE_CONTROL})
+set(v6_physical_48_build ${IPV6} ${PHY_HEADER} ${MDNS_NO_SERVER} ${PPPOE} ${PPPOE_CONTROL}
+    -DNX_ENABLE_IP_MUTEX_INHERIT)
 set(v6_small_nd_cache_build ${IPV6} ${MULTI_INTERFACE} ${ND_CACHE_LIMIT}
                             ${NO_PURGE_UNUSED_CACHE} ${LARGE_DEST_TABLE})
 set(v6_small_build
@@ -336,7 +337,8 @@ set(v6_multicast_build ${IPV6} ${MULTICAST} ${MULTI_INTERFACE})
 set(v6_no_rs_build ${IPV6} ${STATELESS_AC} ${NO_RS})
 set(v6_dhcp_tahi_build ${IPV6} ${ADDRESS_CHANGE_NOTIFY} ${DHCPV6_TAHI} ${TAHI}
                        ${IPV6_PMTU_DISCOVERY})
-set(v6_bsd_raw_build ${IPV6} ${BSD_RAW} ${MULTI_INTERFACE} ${RAW_ALL_STACK})
+set(v6_bsd_raw_build ${IPV6} ${BSD_RAW} ${MULTI_INTERFACE} ${RAW_ALL_STACK}
+    -DNX_BSD_SOCKET_QUEUE_MAX_LIMIT=48)
 set(default_build_coverage -DNX_TAHI_ENABLE -DNX_MAX_PHYSICAL_INTERFACES=4 -DNX_ENABLE_IPV6_PATH_MTU_DISCOVERY)
 set(optimize_build ${default_build_coverage} -O3)
 set(dhcp_default_build_coverage ${default_build_coverage} -DNX_DHCP_CLIENT_USER_CREATE_PACKET_POOL -DNX_DISABLE_ASSERT)
@@ -408,6 +410,19 @@ if(MSVC)
   add_subdirectory(${FILEX_SOURCE_DIR} filex_build)
 endif()
 
+option(NETXDUO_COMPILE_ONLY "Build library target only without regression test targets" OFF)
+option(NETXDUO_ASSERT_TESTS "Build the Linux assertion coverage tests" OFF)
+
+if(NETXDUO_ASSERT_TESTS)
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NETXDUO_COMPILE_ONLY)
+    message(FATAL_ERROR "NETXDUO_ASSERT_TESTS requires the Linux regression suite")
+  endif()
+  if("-DNX_DISABLE_ASSERT" IN_LIST ${CMAKE_BUILD_TYPE} OR
+     "-DNX_DISABLE_IPV4" IN_LIST ${CMAKE_BUILD_TYPE})
+    message(FATAL_ERROR "NETXDUO_ASSERT_TESTS requires assertions and IPv4")
+  endif()
+endif()
+
 if(CMAKE_BUILD_TYPE STREQUAL "v4_no_chain_build")
   set(NX_USER_FILE ${CMAKE_CURRENT_LIST_DIR}/no_chain/nx_user.h)
   include_directories(${CMAKE_CURRENT_LIST_DIR}/no_chain/config)
@@ -416,23 +431,44 @@ elseif(CMAKE_BUILD_TYPE STREQUAL "v6_no_chain_build")
 endif()
 
 add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../../.. ${PRODUCT})
-add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/regression regression)
-if(NOT MSVC AND NOT "$ENV{ENABLE_64}")
-  add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/samples samples)
+
+if(NETXDUO_ASSERT_TESTS)
+  set(assert_test_dir ${CMAKE_CURRENT_SOURCE_DIR}/assertions)
+  target_sources(${PRODUCT} PRIVATE "${assert_test_dir}/nx_assert_test.c")
+  target_compile_options(${PRODUCT} PRIVATE "SHELL:-include \"${assert_test_dir}/nx_assert_test.h\"")
+  # A shared library must wrap its references at its own link step.
+  get_target_property(netx_library_type ${PRODUCT} TYPE)
+  if(netx_library_type STREQUAL "STATIC_LIBRARY")
+    target_link_options(${PRODUCT} INTERFACE "LINKER:--wrap=_nx_ip_route_find" -fprofile-arcs -ftest-coverage)
+  else()
+    target_link_options(${PRODUCT} PRIVATE "LINKER:--wrap=_nx_ip_route_find")
+  endif()
+endif()
+
+if(NOT NETXDUO_COMPILE_ONLY)
+  add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/regression regression)
+  if(NOT MSVC AND NOT "$ENV{ENABLE_64}")
+    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/samples samples)
+  endif()
 endif()
 
 # Coverage instrumentation (GCC/Clang only — not supported by MSVC)
-if(NOT MSVC AND CMAKE_BUILD_TYPE MATCHES ".*_coverage")
+if(NOT MSVC AND NOT NETXDUO_COMPILE_ONLY AND
+   (CMAKE_BUILD_TYPE MATCHES ".*_coverage" OR NETXDUO_ASSERT_TESTS))
   target_compile_options(${PRODUCT} PRIVATE -fprofile-arcs -ftest-coverage)
   target_link_options(${PRODUCT} PRIVATE -fprofile-arcs -ftest-coverage)
 endif()
 
 # Build ThreadX and FileX shared libraries (Linux only)
 if(NOT MSVC)
-  execute_process(COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/run.sh build_libs)
-  add_custom_target(build_libs ALL COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/run.sh
-                                           build_libs)
-  add_dependencies(${PRODUCT} build_libs)
+  if(NOT EXISTS ${CMAKE_BINARY_DIR}/../libs/threadx/libthreadx.so)
+    execute_process(COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/run.sh build_libs)
+  endif()
+  if(NOT NETXDUO_COMPILE_ONLY)
+    add_custom_target(build_libs ALL COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/run.sh
+                                             build_libs)
+    add_dependencies(${PRODUCT} build_libs)
+  endif()
   target_include_directories(${PRODUCT} PUBLIC ${CMAKE_BINARY_DIR}/../libs/inc)
   add_library(threadx SHARED IMPORTED GLOBAL)
   add_library("azrtos::threadx" ALIAS threadx)
@@ -469,5 +505,10 @@ else()
             -Wlogical-op
             -Waggregate-return
             -Wfloat-equal)
+  include(CheckCCompilerFlag)
+  check_c_compiler_flag("-Wno-unterminated-string-initialization" COMPILER_HAS_NO_UNTERMINATED_STRING_INIT)
+  if(COMPILER_HAS_NO_UNTERMINATED_STRING_INIT)
+    target_compile_options(${PRODUCT} PRIVATE -Wno-unterminated-string-initialization)
+  endif()
 endif()
 # Portions of this file were generated with AI assistance.
