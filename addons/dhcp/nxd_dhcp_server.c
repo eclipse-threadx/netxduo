@@ -4748,15 +4748,21 @@ NX_DHCP_CLIENT  *temp_client_rec_ptr;
     }
     temp_client_rec_ptr -> nx_dhcp_relay_ip_address =  value;
 
-    /* Look for the marker indicating option data (magic cookie). A message too short to hold it has no options.  */
-    value = 0;
-    if (packet_ptr -> nx_packet_length >= (NX_DHCP_OFFSET_VENDOR + 4))
+    /* A message too short to hold the magic cookie has no options.  */
+    if (packet_ptr -> nx_packet_length < (NX_DHCP_OFFSET_VENDOR + 4))
     {
-        status = _nx_dhcp_server_get_data(packet_ptr -> nx_packet_prepend_ptr + NX_DHCP_OFFSET_VENDOR, 4, &value);
-        if (status)
-        {
-            return(status);
-        }
+
+        /* Return the location of the client record. */
+        *dhcp_client_ptr = temp_client_rec_ptr;
+
+        return(NX_SUCCESS);
+    }
+
+    /* Look for the marker indicating option data (magic cookie).  */
+    status = _nx_dhcp_server_get_data(packet_ptr -> nx_packet_prepend_ptr + NX_DHCP_OFFSET_VENDOR, 4, &value);
+    if (status)
+    {
+        return(status);
     }
 
     /* Note we don't store the magic cookie value. */
