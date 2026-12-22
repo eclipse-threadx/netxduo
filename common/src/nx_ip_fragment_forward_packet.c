@@ -9,6 +9,8 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+// Portions of this file were generated with AI assistance.
+
 
 /**************************************************************************/
 /**************************************************************************/
@@ -128,7 +130,7 @@ NX_IPV4_HEADER *fragment_header_ptr;
     fragment_offset = (source_header_ptr -> nx_ip_header_word_1 & NX_IP_OFFSET_MASK) * NX_IP_ALIGN_FRAGS;
 
     /* Reject fragments whose datagram length would exceed 65,535 bytes.  */
-    if (source_packet -> nx_packet_length > (65535UL - fragment_offset))
+    if (source_packet -> nx_packet_length > (NX_IP_MAX_DATAGRAM_LENGTH - fragment_offset))
     {
 
 #ifndef NX_DISABLE_IP_INFO

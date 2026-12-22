@@ -61,7 +61,8 @@ if("-DNX_BSD_ENABLE" IN_LIST ${CMAKE_BUILD_TYPE})
       ${SOURCE_DIR}/bsd_test/netx_bsd_tcp_accept_socket_limit_test.c
       ${SOURCE_DIR}/bsd_test/netx_bsd_tcp_accept_socket_limit_shared_test.c
       ${SOURCE_DIR}/bsd_test/netx_bsd_tcp_oob_errno_test.c
-      ${SOURCE_DIR}/bsd_test/netx_bsd_tcp_oob_test.c)
+      ${SOURCE_DIR}/bsd_test/netx_bsd_tcp_oob_test.c
+      ${SOURCE_DIR}/bsd_test/netx_bsd_raw_ipv4_max_length_test.c)
   if("-DNX_BSD_RAW_SUPPORT" IN_LIST ${CMAKE_BUILD_TYPE})
     list(
       APPEND

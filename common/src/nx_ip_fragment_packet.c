@@ -9,6 +9,8 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+// Portions of this file were generated with AI assistance.
+
 
 /**************************************************************************/
 /**************************************************************************/
@@ -115,27 +117,6 @@ UINT            compute_checksum = 1;
 
     /* Add debug information. */
     NX_PACKET_DEBUG(__FILE__, __LINE__, source_packet);
-
-    /* Reject datagrams exceeding the maximum 65,535-byte IPv4 length.  */
-    if (source_packet -> nx_packet_length > 65535UL)
-    {
-
-#ifndef NX_DISABLE_IP_INFO
-
-        /* Increment the invalid transmit packet count.  */
-        ip_ptr -> nx_ip_invalid_transmit_packets++;
-
-        /* Increment the fragment failures count.  */
-        ip_ptr -> nx_ip_fragment_failures++;
-
-        /* Increment the IP send packets dropped count.  */
-        ip_ptr -> nx_ip_send_packets_dropped++;
-#endif
-
-        /* Release the source packet and return.  */
-        _nx_packet_transmit_release(source_packet);
-        return;
-    }
 
 #ifdef NX_ENABLE_INTERFACE_CAPABILITY
 

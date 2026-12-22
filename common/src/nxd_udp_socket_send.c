@@ -361,7 +361,7 @@ UINT           compute_checksum = 1;
     {
 
         /* Reject IPv4 datagrams whose total length would exceed 65,535 bytes.  */
-        if (packet_ptr -> nx_packet_length > (65535UL - (ULONG)sizeof(NX_IPV4_HEADER) - (ULONG)sizeof(NX_UDP_HEADER)))
+        if (packet_ptr -> nx_packet_length > (NX_IP_MAX_DATAGRAM_LENGTH - (ULONG)sizeof(NX_IPV4_HEADER) - (ULONG)sizeof(NX_UDP_HEADER)))
         {
             return(NX_SIZE_ERROR);
         }

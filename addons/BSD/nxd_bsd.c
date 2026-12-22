@@ -3394,7 +3394,7 @@ ULONG               data_sent = (ULONG)msgLength;
                 *(packet_ptr -> nx_packet_prepend_ptr + 10) = 0;
                 *(packet_ptr -> nx_packet_prepend_ptr + 11) = 0;
 
-                if (packet_ptr -> nx_packet_length > 65535UL)
+                if (packet_ptr -> nx_packet_length > NX_IP_MAX_DATAGRAM_LENGTH)
                 {
                     status = NX_SIZE_ERROR;
                 }
@@ -3485,6 +3485,10 @@ ULONG               data_sent = (ULONG)msgLength;
             case NX_NO_PACKET:
             case NX_UNDERFLOW:
                 nx_bsd_set_errno(ENOBUFS);
+                break;
+
+            case NX_SIZE_ERROR:
+                nx_bsd_set_errno(EMSGSIZE);
                 break;
 
             case NX_WINDOW_OVERFLOW:

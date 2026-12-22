@@ -122,7 +122,7 @@ UINT            ret = 0;
     data_offset = 0;
 
     /* Reject ping payloads whose total IPv4 datagram length would exceed 65,535 bytes.  */
-    if (data_size > (65535UL - (ULONG)sizeof(NX_IPV4_HEADER) - (ULONG)NX_ICMP_HEADER_SIZE))
+    if (data_size > (NX_IP_MAX_DATAGRAM_LENGTH - (ULONG)sizeof(NX_IPV4_HEADER) - (ULONG)NX_ICMP_HEADER_SIZE))
     {
         return(NX_SIZE_ERROR);
     }

@@ -110,7 +110,7 @@ UINT  status = NX_SUCCESS;
     /* Store address information into the packet structure. */
     if (destination_ip -> nxd_ip_version == NX_IP_VERSION_V4)
     {
-        if (packet_ptr -> nx_packet_length > (65535UL - (ULONG)sizeof(NX_IPV4_HEADER)))
+        if (packet_ptr -> nx_packet_length > (NX_IP_MAX_DATAGRAM_LENGTH - (ULONG)sizeof(NX_IPV4_HEADER)))
         {
             tx_mutex_put(&(ip_ptr -> nx_ip_protection));
             return(NX_SIZE_ERROR);

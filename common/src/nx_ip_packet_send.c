@@ -9,6 +9,8 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+// Portions of this file were generated with AI assistance.
+
 
 /**************************************************************************/
 /**************************************************************************/
@@ -201,8 +203,11 @@ ULONG           val;
     {
 
         /* Add the IP Header to the packet.  */
-        if (_nx_ip_header_add(ip_ptr, packet_ptr, packet_ptr -> nx_packet_ip_interface -> nx_interface_ip_address,
-                              destination_ip, type_of_service, time_to_live, protocol, fragment) != NX_SUCCESS)
+        _nx_ip_header_add(ip_ptr, packet_ptr, packet_ptr -> nx_packet_ip_interface -> nx_interface_ip_address,
+                          destination_ip, type_of_service, time_to_live, protocol, fragment);
+
+        /* Drop datagrams whose total length exceeds the 65,535-byte IPv4 limit.  */
+        if (packet_ptr -> nx_packet_length > NX_IP_MAX_DATAGRAM_LENGTH)
         {
 
 #ifndef NX_DISABLE_IP_INFO
@@ -261,26 +266,6 @@ ULONG           val;
 
     if (is_hw_processed)
     {
-
-        /* Reject datagrams whose total IPv4 length would exceed 65,535 bytes.  */
-        if (packet_ptr -> nx_packet_length > 65535UL)
-        {
-
-#ifndef NX_DISABLE_IP_INFO
-
-            /* Increment the IP invalid transmit packet error.  */
-            ip_ptr -> nx_ip_invalid_transmit_packets++;
-
-            /* Increment the IP send packets dropped count.  */
-            ip_ptr -> nx_ip_send_packets_dropped++;
-#endif /* !NX_DISABLE_IP_INFO */
-
-            /* Release the packet.  */
-            _nx_packet_transmit_release(packet_ptr);
-
-            /* Return... nothing more can be done!  */
-            return;
-        }
 
         /* Destination IP is unknow after HW crypto engine process.  */
         /* Get destination IP from IP header.  */

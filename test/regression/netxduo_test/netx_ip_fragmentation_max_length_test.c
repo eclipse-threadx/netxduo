@@ -8,6 +8,8 @@
 /* SPDX-License-Identifier: MIT                                            */
 /***************************************************************************/
 
+// Portions of this file were generated with AI assistance.
+
 /* This test verifies IPv4 65,535-byte maximum datagram limits on receive
    reassembly and transmit paths.  */
 
@@ -51,6 +53,9 @@ static ULONG                   ip1_echo_reply_count;
 /* Define prototypes.  */
 
 static void    thread_0_entry(ULONG thread_input);
+#ifdef NX_NAT_ENABLE
+static UINT    nat_packet_process(NX_IP *ip_ptr, NX_PACKET *packet_ptr, UINT packet_process);
+#endif
 extern void    _nx_ram_network_driver_1500(struct NX_IP_DRIVER_STRUCT *driver_req);
 extern UINT    (*advanced_packet_process_callback)(NX_IP *ip_ptr, NX_PACKET *packet_ptr, UINT *operation_ptr, UINT *delay_ptr);
 static UINT    packet_process_callback(NX_IP *ip_ptr, NX_PACKET *packet_ptr, UINT *operation_ptr, UINT *delay_ptr);
@@ -308,6 +313,11 @@ ULONG       bytes_copied;
 ULONG       i;
 ULONG       dropped_before;
 ULONG       dropped_after;
+ULONG       counter_before;
+ULONG       available_before;
+#ifdef NX_NAT_ENABLE
+NX_PACKET  *assembly_tail;
+#endif
 UCHAR       near_max_payload[16];
 NXD_ADDRESS addr_1;
 
@@ -499,25 +509,25 @@ NXD_ADDRESS addr_1;
         test_control_return(1);
     }
 
-    /* Direct _nx_ip_header_add must also reject > 65,535-byte IPv4 datagrams without modifying length.  */
-    status = _nx_ip_header_add(&ip_0, my_packet, IP_ADDRESS(1, 2, 3, 4), IP_ADDRESS(1, 2, 3, 5),
-                               NX_IP_NORMAL, NX_IP_TIME_TO_LIVE, NX_IP_RAW, NX_FRAGMENT_OKAY);
-    if ((status != NX_SIZE_ERROR) || (my_packet -> nx_packet_length != (MAX_IPV4_RAW_PAYLOAD + 1UL)))
-    {
-        printf("ERROR!\n");
-        test_control_return(1);
-    }
-
     /* Direct _nx_ip_packet_send on an oversized packet must drop and release without transmitting.  */
+    counter_before = ip_0.nx_ip_invalid_transmit_packets;
+    available_before = pool_0.nx_packet_pool_available;
     my_packet -> nx_packet_address.nx_packet_interface_ptr = &(ip_0.nx_ip_interface[0]);
     _nx_ip_packet_send(&ip_0, my_packet, IP_ADDRESS(1, 2, 3, 5), NX_IP_NORMAL,
                        NX_IP_TIME_TO_LIVE, NX_IP_RAW, NX_FRAGMENT_OKAY, IP_ADDRESS(1, 2, 3, 5));
     tx_thread_sleep(10);
-    if (tx_packet_count != 0)
+    if ((tx_packet_count != 0) || (pool_0.nx_packet_pool_available <= available_before))
     {
         printf("ERROR!\n");
         test_control_return(1);
     }
+#ifndef NX_DISABLE_IP_INFO
+    if (ip_0.nx_ip_invalid_transmit_packets != (counter_before + 1UL))
+    {
+        printf("ERROR!\n");
+        test_control_return(1);
+    }
+#endif
 
     /* 4. Reject oversized ICMPv4 echo request (65,508 + 8 + 20 = 65,536 bytes).  */
     recv_packet = NX_NULL;
@@ -594,8 +604,6 @@ NXD_ADDRESS addr_1;
     }
 #endif
 
-    /* Step 7 verifies 65,535-byte reassembly still succeeds with incomplete entries queued.  */
-
     /* 7. Receive side boundary: injected fragments totaling exactly 65,535 bytes must reassemble and deliver.  */
     inject_reassembly_sequence(&ip_1, IP_ADDRESS(1, 2, 3, 4), IP_ADDRESS(1, 2, 3, 5),
                                NX_PROTOCOL_UDP, 0x3333, 0x89, 0x88, MAX_IPV4_UDP_PAYLOAD);
@@ -607,6 +615,82 @@ NXD_ADDRESS addr_1;
     }
     nx_packet_release(recv_packet);
 
+    /* 8. Forwarding: a fragment that must be refragmented is forwarded only if its end stays within 65,535 bytes.  */
+    status = nx_ip_forwarding_enable(&ip_0);
+    status += nx_ip_gateway_address_set(&ip_0, IP_ADDRESS(1, 2, 3, 5));
+    if (status != NX_SUCCESS)
+    {
+        printf("ERROR!\n");
+        test_control_return(1);
+    }
+
+    /* 64,000 + 20 + 1,515 = 65,535 bytes: forwarded as two valid fragments.  */
+    tx_packet_count = 0;
+    tx_bad_fragment_flags = 0;
+    if (inject_ipv4_fragment(&ip_0, IP_ADDRESS(1, 2, 3, 5), IP_ADDRESS(9, 9, 9, 9),
+                             NX_PROTOCOL_UDP, 0x4444, 64000, 0, send_buffer, 1515) != NX_SUCCESS)
+    {
+        printf("ERROR!\n");
+        test_control_return(1);
+    }
+    tx_thread_sleep(10);
+    if ((tx_packet_count != 2) || (tx_bad_fragment_flags != 0))
+    {
+        printf("ERROR!\n");
+        test_control_return(1);
+    }
+
+    /* 64,000 + 20 + 1,516 = 65,536 bytes: dropped.  */
+    tx_packet_count = 0;
+    counter_before = ip_0.nx_ip_fragment_failures;
+    if (inject_ipv4_fragment(&ip_0, IP_ADDRESS(1, 2, 3, 5), IP_ADDRESS(9, 9, 9, 9),
+                             NX_PROTOCOL_UDP, 0x4445, 64000, 0, send_buffer, 1516) != NX_SUCCESS)
+    {
+        printf("ERROR!\n");
+        test_control_return(1);
+    }
+    tx_thread_sleep(10);
+    if (tx_packet_count != 0)
+    {
+        printf("ERROR!\n");
+        test_control_return(1);
+    }
+#ifndef NX_DISABLE_IP_INFO
+    if (ip_0.nx_ip_fragment_failures != (counter_before + 1UL))
+    {
+        printf("ERROR!\n");
+        test_control_return(1);
+    }
+#endif
+    nx_ip_forwarding_disable(&ip_0);
+
+#ifdef NX_NAT_ENABLE
+    /* 9. NAT: an oversized fragment claimed by NAT is dropped before reassembly.  */
+    ip_1.nx_ip_nat_packet_process = nat_packet_process;
+    dropped_before = ip_1.nx_ip_receive_packets_dropped;
+    assembly_tail = ip_1.nx_ip_fragment_assembly_tail;
+    if (inject_ipv4_fragment(&ip_1, IP_ADDRESS(1, 2, 3, 4), IP_ADDRESS(1, 2, 3, 5),
+                             NX_PROTOCOL_UDP, 0x5555, 65528, 0, near_max_payload, 8) != NX_SUCCESS)
+    {
+        printf("ERROR!\n");
+        test_control_return(1);
+    }
+    tx_thread_sleep(10);
+    ip_1.nx_ip_nat_packet_process = NX_NULL;
+#ifndef NX_DISABLE_IP_INFO
+    if (ip_1.nx_ip_receive_packets_dropped != (dropped_before + 1UL))
+    {
+        printf("ERROR!\n");
+        test_control_return(1);
+    }
+#endif
+    if (ip_1.nx_ip_fragment_assembly_tail != assembly_tail)
+    {
+        printf("ERROR!\n");
+        test_control_return(1);
+    }
+#endif /* NX_NAT_ENABLE */
+
     advanced_packet_process_callback = NX_NULL;
     nx_udp_socket_unbind(&socket_0);
     nx_udp_socket_unbind(&socket_1);
@@ -616,6 +700,18 @@ NXD_ADDRESS addr_1;
     printf("SUCCESS!\n");
     test_control_return(0);
 }
+
+
+#ifdef NX_NAT_ENABLE
+/* Claim every packet for NAT so fragments take the NAT receive path.  */
+static UINT  nat_packet_process(NX_IP *ip_ptr, NX_PACKET *packet_ptr, UINT packet_process)
+{
+    NX_PARAMETER_NOT_USED(ip_ptr);
+    NX_PARAMETER_NOT_USED(packet_ptr);
+
+    return((packet_process == NX_FALSE) ? NX_TRUE : NX_FALSE);
+}
+#endif
 
 
 static UINT  packet_process_callback(NX_IP *ip_ptr, NX_PACKET *packet_ptr, UINT *operation_ptr, UINT *delay_ptr)

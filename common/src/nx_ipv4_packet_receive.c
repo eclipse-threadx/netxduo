@@ -445,7 +445,7 @@ UINT            packet_consumed;
 #ifndef NX_DISABLE_FRAGMENTATION
                 /* Drop fragments whose reassembled datagram would exceed 65,535 bytes.  */
                 if (packet_ptr -> nx_packet_length >
-                    (65535UL - ((ip_header_ptr -> nx_ip_header_word_1 & NX_IP_OFFSET_MASK) * NX_IP_ALIGN_FRAGS)))
+                    (NX_IP_MAX_DATAGRAM_LENGTH - ((ip_header_ptr -> nx_ip_header_word_1 & NX_IP_OFFSET_MASK) * NX_IP_ALIGN_FRAGS)))
                 {
 #ifndef NX_DISABLE_IP_INFO
 
@@ -549,7 +549,7 @@ UINT            packet_consumed;
 
                 /* Drop fragments whose reassembled datagram would exceed 65,535 bytes.  */
                 if (packet_ptr -> nx_packet_length >
-                    (65535UL - ((ip_header_ptr -> nx_ip_header_word_1 & NX_IP_OFFSET_MASK) * NX_IP_ALIGN_FRAGS)))
+                    (NX_IP_MAX_DATAGRAM_LENGTH - ((ip_header_ptr -> nx_ip_header_word_1 & NX_IP_OFFSET_MASK) * NX_IP_ALIGN_FRAGS)))
                 {
 #ifndef NX_DISABLE_IP_INFO
 
