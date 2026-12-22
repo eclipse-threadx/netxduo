@@ -9,6 +9,8 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+// Portions of this file were generated with AI assistance.
+
 
 /**************************************************************************/
 /**************************************************************************/
@@ -85,6 +87,7 @@
 #define NX_IP_OFFSET_MASK                0x00001FFFUL /* Mask for fragment offset */
 #endif /* NX_FRAG_OFFSET_MASK */
 #define NX_IP_ALIGN_FRAGS                8            /* Fragment alignment       */
+#define NX_IP_MAX_DATAGRAM_LENGTH        65535UL      /* Maximum IPv4 total length */
 
 /* Define basic IP Header constant.  */
 

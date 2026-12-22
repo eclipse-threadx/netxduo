@@ -360,6 +360,12 @@ UINT           compute_checksum = 1;
     if (ip_address -> nxd_ip_version == NX_IP_VERSION_V4)
     {
 
+        /* Reject IPv4 datagrams whose total length would exceed 65,535 bytes.  */
+        if (packet_ptr -> nx_packet_length > (NX_IP_MAX_DATAGRAM_LENGTH - (ULONG)sizeof(NX_IPV4_HEADER) - (ULONG)sizeof(NX_UDP_HEADER)))
+        {
+            return(NX_SIZE_ERROR);
+        }
+
         /* Look for a suitable interface. */
         _nx_ip_route_find(ip_ptr, ip_address -> nxd_ip_address.v4, &packet_ptr -> nx_packet_address.nx_packet_interface_ptr,
                           &next_hop_address);

@@ -121,6 +121,12 @@ UINT            ret = 0;
     *response_ptr =  NX_NULL;
     data_offset = 0;
 
+    /* Reject ping payloads whose total IPv4 datagram length would exceed 65,535 bytes.  */
+    if (data_size > (NX_IP_MAX_DATAGRAM_LENGTH - (ULONG)sizeof(NX_IPV4_HEADER) - (ULONG)NX_ICMP_HEADER_SIZE))
+    {
+        return(NX_SIZE_ERROR);
+    }
+
 #ifdef NX_IPSEC_ENABLE
     /* Create address data for finding an IPSec SA match. */
     src_addr.nxd_ip_version = NX_IP_VERSION_V4;

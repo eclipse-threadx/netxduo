@@ -3394,9 +3394,16 @@ ULONG               data_sent = (ULONG)msgLength;
                 *(packet_ptr -> nx_packet_prepend_ptr + 10) = 0;
                 *(packet_ptr -> nx_packet_prepend_ptr + 11) = 0;
 
-                _nxd_bsd_ipv4_packet_send(packet_ptr);
+                if (packet_ptr -> nx_packet_length > NX_IP_MAX_DATAGRAM_LENGTH)
+                {
+                    status = NX_SIZE_ERROR;
+                }
+                else
+                {
+                    _nxd_bsd_ipv4_packet_send(packet_ptr);
 
-                status = NX_SUCCESS;
+                    status = NX_SUCCESS;
+                }
             }
 #endif /* NX_DISABLE_IPV4 */
 #ifdef FEATURE_NX_IPV6
@@ -3478,6 +3485,10 @@ ULONG               data_sent = (ULONG)msgLength;
             case NX_NO_PACKET:
             case NX_UNDERFLOW:
                 nx_bsd_set_errno(ENOBUFS);
+                break;
+
+            case NX_SIZE_ERROR:
+                nx_bsd_set_errno(EMSGSIZE);
                 break;
 
             case NX_WINDOW_OVERFLOW:
