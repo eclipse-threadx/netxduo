@@ -36,7 +36,7 @@ static UINT      error_counter;
 
 /* Set up client thread entry point. */
 static void      sntp_client_thread_entry(ULONG info);
-static UINT      seconds_to_date_check(time_t utc);
+static UINT      seconds_to_date_check(time_t utc, ULONG fraction, UINT milliseconds);
 
 /* Define what the initial system looks like.  */
 #ifdef CTEST
@@ -67,7 +67,7 @@ UCHAR    *free_memory_pointer;
 
 /* Convert a UTC time with the SNTP utility and with gmtime, and report
    whether the two dates differ.  */
-static UINT    seconds_to_date_check(time_t utc)
+static UINT    seconds_to_date_check(time_t utc, ULONG fraction, UINT milliseconds)
 {
 
 NX_SNTP_TIME sntp_time;
@@ -75,12 +75,13 @@ NX_SNTP_DATE_TIME date_time;
 struct tm *tm_value;
 
     sntp_time.seconds = (ULONG)(NTP_UTC_DIFF + utc);
-    sntp_time.fraction = 0;
+    sntp_time.fraction = fraction;
 
     tm_value = gmtime(&utc);
-    _nx_sntp_client_utility_convert_seconds_to_date(&sntp_time,
-                                                    START_YEAR,
-                                                    &date_time);
+    if (_nx_sntp_client_utility_convert_seconds_to_date(&sntp_time, START_YEAR, &date_time) != NX_SUCCESS)
+    {
+        return 1;
+    }
 
     return(((tm_value -> tm_year + 1900) != (INT)date_time.year) ||
            ((tm_value -> tm_mon + 1) != (INT)date_time.month) ||
@@ -88,7 +89,7 @@ struct tm *tm_value;
            (tm_value -> tm_hour != (INT)date_time.hour) ||
            (tm_value -> tm_min != (INT)date_time.minute) ||
            (tm_value -> tm_sec != (INT)date_time.second) ||
-           (date_time.millisecond != 0));
+           (date_time.millisecond != milliseconds));
 }
 
 
@@ -105,7 +106,7 @@ time_t utc;
     printf("NetX Test:   NETX SNTP Client Seconds To Date Test.....................");
 
     /* Bug verification. */
-    if (seconds_to_date_check((time_t)(3818415600UL - NTP_UTC_DIFF)))
+    if (seconds_to_date_check((time_t)(3818415600UL - NTP_UTC_DIFF), 0, 0))
     {
         error_counter++;
     }
@@ -116,18 +117,26 @@ time_t utc;
     for (year = START_YEAR + 1; year <= END_YEAR; year++)
     {
         utc = (time_t)(((365 * (year - 1970)) + ((year - 1969) / 4)) * SECONDS_PER_DAY);
-        if (seconds_to_date_check(utc) || seconds_to_date_check(utc - 1))
+        if (seconds_to_date_check(utc, 0, 0) || seconds_to_date_check(utc - 1, 0, 0))
         {
             error_counter++;
             break;
         }
     }
 
+    /* 1/16 second is 62.5 ms. Check fractions on both sides of the rounding point. */
+    if (seconds_to_date_check(START_UTC, 0x0ff00000UL, 62) ||
+        seconds_to_date_check(START_UTC, 0x10000000UL, 63) ||
+        seconds_to_date_check(START_UTC, 0x10100000UL, 63))
+    {
+        error_counter++;
+    }
+
     srand(time(0));
     for (i = 1; i < LOOP; i++)
     {
         utc = (rand() % SECONDS_TEN_YEARS) + START_UTC;
-        if (seconds_to_date_check(utc))
+        if (seconds_to_date_check(utc, 0, 0))
         {
             error_counter++;
             break;
