@@ -133,7 +133,7 @@ Instruction for building the NetX Duo as static library using Arm GNU Toolchain 
     $ cmake --build ./build
     ```
 
-    Defining `NX_DISABLE_PACKET_CHAIN` in `nx_user.h` makes CMake omit MQTT, WebSocket, RTP, and NetX Secure, which require packet chaining. CMake also disables IP fragmentation. Set `NXD_DISABLE_PACKET_CHAIN=ON` to select the same configuration without editing `nx_user.h`. Set `NXD_ENABLE_ADDONS=OFF` to omit all add-ons, or `NXD_ENABLE_NX_SECURE=OFF` to omit NetX Secure independently.
+    Defining `NX_DISABLE_PACKET_CHAIN` in `nx_user.h` makes CMake omit MQTT, WebSocket, RTP, and NetX Secure, which require packet chaining. CMake also disables IP fragmentation. Set `NXD_DISABLE_PACKET_CHAIN=ON` to select the same configuration without editing `nx_user.h`. Use that option too if CMake warns that it could not compile `nx_user.h` while configuring. Set `NXD_ENABLE_ADDONS=OFF` to omit all add-ons, or `NXD_ENABLE_NX_SECURE=OFF` to omit NetX Secure independently.
 
 ## Licensing
 

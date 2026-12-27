@@ -80,16 +80,32 @@ function(nxd_configure_packet_chaining target)
     add_library(netxduo_config_probe INTERFACE IMPORTED)
     target_compile_definitions(netxduo_config_probe INTERFACE ${directory_definitions} ${target_definitions})
     target_compile_options(netxduo_config_probe INTERFACE ${compile_options})
+    # The ThreadX target can be defined after this one, or not at all.
+    if(TARGET azrtos::threadx)
+        foreach(usage INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS)
+            get_target_property(threadx_usage azrtos::threadx INTERFACE_${usage})
+            if(threadx_usage)
+                set_property(TARGET netxduo_config_probe APPEND PROPERTY INTERFACE_${usage} ${threadx_usage})
+            endif()
+        endforeach()
+    endif()
     set(CMAKE_REQUIRED_LIBRARIES netxduo_config_probe)
 
+    # nx_api.h includes tx_api.h before nx_user.h, so user settings can depend on ThreadX.
+    set(user_config "#include \"nx_user.h\"\n")
+    unset(NXD_THREADX_API_COMPILES CACHE)
+    check_c_source_compiles("#include \"tx_api.h\"\nint main(void) { return 0; }" NXD_THREADX_API_COMPILES)
+    if(NXD_THREADX_API_COMPILES)
+        string(PREPEND user_config "#include \"tx_api.h\"\n")
+    endif()
+
     unset(NXD_USER_DISABLE_PACKET_CHAIN CACHE)
-    check_c_source_compiles([=[
-        #include "nx_user.h"
+    check_c_source_compiles("${user_config}
         #ifndef NX_DISABLE_PACKET_CHAIN
         #error Packet chaining is enabled
         #endif
         int main(void) { return 0; }
-    ]=] NXD_USER_DISABLE_PACKET_CHAIN)
+    " NXD_USER_DISABLE_PACKET_CHAIN)
 
     set(no_packet_chain OFF)
     set(definitions)
@@ -101,13 +117,12 @@ function(nxd_configure_packet_chaining target)
         endif()
 
         unset(NXD_USER_DISABLE_FRAGMENTATION CACHE)
-        check_c_source_compiles([=[
-            #include "nx_user.h"
+        check_c_source_compiles("${user_config}
             #ifndef NX_DISABLE_FRAGMENTATION
             #error IP fragmentation is enabled
             #endif
             int main(void) { return 0; }
-        ]=] NXD_USER_DISABLE_FRAGMENTATION)
+        " NXD_USER_DISABLE_FRAGMENTATION)
         if(NOT NXD_USER_DISABLE_FRAGMENTATION)
             list(APPEND definitions NX_DISABLE_FRAGMENTATION)
             list(APPEND CMAKE_REQUIRED_DEFINITIONS -DNX_DISABLE_FRAGMENTATION)
@@ -115,9 +130,12 @@ function(nxd_configure_packet_chaining target)
     endif()
 
     unset(NXD_USER_CONFIG_COMPILES CACHE)
-    check_c_source_compiles("#include \"nx_user.h\"\nint main(void) { return 0; }" NXD_USER_CONFIG_COMPILES)
+    check_c_source_compiles("${user_config}int main(void) { return 0; }" NXD_USER_CONFIG_COMPILES)
     if(NOT NXD_USER_CONFIG_COMPILES)
-        message(FATAL_ERROR "Could not compile nx_user.h with the NetX Duo build settings. See the CMake configure log.")
+        # The parent project can add the missing build settings later.
+        message(WARNING "Could not compile nx_user.h while configuring, so CMake cannot read its packet chaining "
+            "setting. If nx_user.h defines NX_DISABLE_PACKET_CHAIN, set NXD_DISABLE_PACKET_CHAIN=ON. "
+            "See the CMake configure log.")
     endif()
 
     target_compile_definitions(${target} PUBLIC ${definitions})
