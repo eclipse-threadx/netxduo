@@ -446,6 +446,21 @@ if(NETXDUO_ASSERT_TESTS)
 endif()
 
 if(NOT NETXDUO_COMPILE_ONLY)
+  if(CMAKE_BUILD_TYPE STREQUAL "default_build_coverage")
+    foreach(case plain plain_no_chain threadx_type threadx_type_no_chain threadx_macro
+                 late_threadx late_threadx_type late_include)
+      add_test(NAME ${CMAKE_BUILD_TYPE}::user_config_${case}
+               COMMAND ${CMAKE_COMMAND}
+                       -DCASE=${case}
+                       -DGENERATOR=${CMAKE_GENERATOR}
+                       -DMAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}
+                       -DC_COMPILER=${CMAKE_C_COMPILER}
+                       -DTHREADX_ARCH=${THREADX_ARCH}
+                       -DTHREADX_TOOLCHAIN=${THREADX_TOOLCHAIN}
+                       -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/user_config/${case}
+                       -P ${CMAKE_CURRENT_LIST_DIR}/user_config/check.cmake)
+    endforeach()
+  endif()
   add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/regression regression)
   if(NOT MSVC AND NOT "$ENV{ENABLE_64}")
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/samples samples)
