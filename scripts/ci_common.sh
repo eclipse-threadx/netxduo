@@ -16,12 +16,33 @@
 # shellcheck shell=bash
 # Bounded, retried network helpers for the install scripts. Sourced, not run.
 
-# Each attempt is killed after 150 seconds. Three attempts plus backoff take at
-# most 495 seconds, which fits the 10 minute install step cap.
+# Limit for one pip or wget attempt.
 CI_TIMEOUT=(timeout --kill-after=10 150)
-CI_APT_OPTIONS=(-o Acquire::Retries=3 -o DPkg::Lock::Timeout=60)
 
-# Run a command up to three times, waiting 5 and then 10 seconds between tries.
+# Limits in seconds for the attempts at one apt download. The first is short: a
+# healthy mirror serves everything in under 20 seconds, and the later attempts
+# use another mirror and resume the files already fetched. An update and an
+# install together spend at most 12 minutes on downloads.
+CI_APT_LIMITS=(45 120 180)
+CI_RETRY_DELAY="${CI_RETRY_DELAY:-5}"
+CI_APT_MIRRORS="${CI_APT_MIRRORS:-/etc/apt/apt-mirrors.txt}"
+CI_APT_SOURCES="${CI_APT_SOURCES:-/etc/apt/sources.list.d/ubuntu.sources}"
+CI_APT_OPTIONS=(-o Acquire::Retries=3 -o Acquire::Languages=none -o DPkg::Lock::Timeout=60)
+
+# Every package comes from the Ubuntu archive, so a runner does not depend on the
+# third-party repositories its image also lists. Other hosts keep their sources.
+# Error-Mode makes an update fail when an index is missing: apt-get only warns by
+# default, even when no mirror answers.
+if [ "${GITHUB_ACTIONS:-}" = true ] && [ -f "${CI_APT_SOURCES}" ]; then
+    CI_APT_OPTIONS+=(
+        -o "Dir::Etc::sourcelist=${CI_APT_SOURCES}"
+        -o Dir::Etc::sourceparts=/dev/null
+        -o APT::Get::List-Cleanup=0
+        -o APT::Update::Error-Mode=any
+    )
+fi
+
+# Run a command up to three times, waiting longer before each new try.
 ci_retry() {
     local attempt
     for attempt in 1 2 3; do
@@ -30,23 +51,62 @@ ci_retry() {
         fi
         echo "ci_common: attempt ${attempt} of 3 failed or timed out: $*" >&2
         if [ "${attempt}" -lt 3 ]; then
-            sleep $((attempt * 5))
+            sleep $((attempt * CI_RETRY_DELAY))
         fi
     done
     return 1
 }
 
-# A failed update only warns: a third-party repository on the host can fail it,
-# and ci_apt_install still fails on any package it cannot find.
-ci_apt_update() {
-    if ! ci_retry sudo "${CI_TIMEOUT[@]}" apt-get "${CI_APT_OPTIONS[@]}" update; then
-        echo "ci_common: apt-get update failed; continuing, the install is the gate." >&2
+# Make apt try the runner's first mirror last. A mirror can be slow for one
+# runner while others are served at full speed. Hosts without a mirror list keep
+# their only mirror.
+ci_apt_avoid_first_mirror() {
+    if [ -f "${CI_APT_MIRRORS}" ] && grep -qE 'priority:1$' "${CI_APT_MIRRORS}"; then
+        sudo sed -i -E 's/priority:1$/priority:9/' "${CI_APT_MIRRORS}"
+        echo "ci_common: switched to the next mirror in ${CI_APT_MIRRORS}" >&2
     fi
 }
 
-# timeout runs under sudo so that it signals apt-get, not sudo.
+# Run an apt-get command that only downloads. timeout runs under sudo so that it
+# signals apt-get, not sudo.
+ci_apt_fetch() {
+    local limit
+    for limit in "${CI_APT_LIMITS[@]}"; do
+        if sudo timeout --kill-after=10 "${limit}" apt-get "${CI_APT_OPTIONS[@]}" "$@"; then
+            return 0
+        fi
+        echo "ci_common: failed or exceeded ${limit} seconds: apt-get $*" >&2
+        ci_apt_avoid_first_mirror
+        sleep "${CI_RETRY_DELAY}"
+    done
+    return 1
+}
+
+# A failed update only warns, because ci_apt_install still fails on any package
+# it cannot find. RUNNER_TEMP lasts for one job, so the job's second installer
+# reuses the indexes fetched by the first.
+ci_apt_update() {
+    local stamp="${RUNNER_TEMP:+${RUNNER_TEMP}/ci-apt-updated}"
+
+    if [ -n "${stamp}" ] && [ -f "${stamp}" ]; then
+        return 0
+    fi
+    if ! ci_apt_fetch update; then
+        echo "ci_common: apt-get update failed; continuing, the install is the gate." >&2
+    elif [ -n "${stamp}" ]; then
+        : > "${stamp}"
+    fi
+}
+
+# Only the download has a time limit. Killing apt-get while dpkg runs leaves
+# packages half configured, and every later apt-get install then fails.
 ci_apt_install() {
-    ci_retry sudo "${CI_TIMEOUT[@]}" apt-get "${CI_APT_OPTIONS[@]}" install -y "$@"
+    ci_apt_fetch install -y --download-only "$@" || return 1
+    if ! sudo apt-get "${CI_APT_OPTIONS[@]}" install -y --no-download "$@"; then
+        echo "ci_common: the install failed; repairing dpkg and trying once more." >&2
+        sudo dpkg --configure -a || true
+        sudo apt-get "${CI_APT_OPTIONS[@]}" install -y "$@"
+    fi
 }
 
 # ci_download <url> <destination> <sha256>
