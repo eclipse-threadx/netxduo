@@ -8,6 +8,7 @@
 /*                                                                         */
 /* SPDX-License-Identifier: MIT                                            */
 /***************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 /* This NetX test concentrates on idle-scan as described in https://www.youtube.com/watch?v=v5QEB-T6pH0.
    Idle scans are a way for an attacker to perform a port scan in a way that might evade network restrictions and detection mechanisms. The basic defense is to avoid predictably incrementing the IP Identification field. */
@@ -200,6 +201,10 @@ ULONG            protocol;
 #else
     ip_header_ptr = (NX_IP_HEADER*)(packet_ptr -> nx_packet_prepend_ptr);
 #endif
+
+    /* Ignore ARP packets, which also pass here, and anything beyond one packet per ping. */
+    if (((*(packet_ptr -> nx_packet_prepend_ptr) >> 4) != 4) || (ip_ids_index >= DEMO_LOOP))
+        return NX_TRUE;
 
     /* Get IP header. */
     NX_CHANGE_ULONG_ENDIAN(ip_header_ptr -> nx_ip_header_word_1);
