@@ -8,6 +8,7 @@
 /*                                                                         */
 /* SPDX-License-Identifier: MIT                                            */
 /***************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 #include "netx_ptp_utility.h"
@@ -455,6 +456,20 @@ NX_PACKET *packet_ptr;
 #endif
 
     _nx_ram_network_driver(driver_req);
+}
+
+/* Soft clock that does not advance by itself. Tests that check the synced time
+   use it, because each timer tick during the exchange changes that time.  */
+UINT _netx_ptp_stopped_clock_callback(NX_PTP_CLIENT *client_ptr, UINT operation,
+                                      NX_PTP_TIME *time_ptr, NX_PACKET *packet_ptr,
+                                      VOID *callback_data)
+{
+    if (operation == NX_PTP_CLIENT_CLOCK_SOFT_TIMER_UPDATE)
+    {
+        return(NX_SUCCESS);
+    }
+
+    return(nx_ptp_client_soft_clock_callback(client_ptr, operation, time_ptr, packet_ptr, callback_data));
 }
 
 #ifdef NX_ENABLE_INTERFACE_CAPABILITY
