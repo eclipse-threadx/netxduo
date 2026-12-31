@@ -1,0 +1,90 @@
+# Copyright (c) 2026 Eclipse ThreadX contributors
+#
+# This program and the accompanying materials are made available under the
+# terms of the MIT License which is available at
+# https://opensource.org/licenses/MIT.
+#
+# SPDX-License-Identifier: MIT
+
+name: Install dependencies
+description: Install the host tools, keeping the packages apt downloads in the Actions cache
+
+inputs:
+  installer:
+    description: Optional additional repository-local installer
+    required: false
+    default: ""
+  apt_cache:
+    description: Keep the packages apt downloads in the Actions cache
+    required: false
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Prepare the apt cache key
+      id: apt_key
+      if: ${{ inputs.apt_cache == 'true' }}
+      shell: bash
+      env:
+        INSTALLER: ${{ inputs.installer }}
+      run: |
+        set -euo pipefail
+        scripts=(./scripts/install.sh)
+        if [[ -n "${INSTALLER}" && "${INSTALLER}" != "./scripts/install.sh" ]]; then
+            scripts+=("${INSTALLER}")
+        fi
+        ./scripts/ci_apt_cache.sh key "${scripts[@]}" >> "${GITHUB_OUTPUT}"
+
+    # No cache has the bare prefix as its key, so the first restore key selects
+    # the newest cache made with the same image and scripts.
+    - name: Restore the apt cache
+      id: apt_restore
+      if: ${{ inputs.apt_cache == 'true' }}
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.apt_key.outputs.dir }}
+        key: ${{ steps.apt_key.outputs.prefix }}
+        restore-keys: |
+          ${{ steps.apt_key.outputs.prefix }}
+          ${{ steps.apt_key.outputs.image }}
+          apt-
+
+    - name: Point apt at the cache
+      if: ${{ inputs.apt_cache == 'true' }}
+      shell: bash
+      env:
+        APT_DIR: ${{ steps.apt_key.outputs.dir }}
+      run: ./scripts/ci_apt_cache.sh open "${APT_DIR}"
+
+    - name: Install
+      id: install
+      shell: bash
+      env:
+        INSTALLER: ${{ inputs.installer }}
+      run: |
+        set -euo pipefail
+        ./scripts/install.sh
+        if [[ -n "${INSTALLER}" && "${INSTALLER}" != "./scripts/install.sh" ]]; then
+            "${INSTALLER}"
+        fi
+
+    - name: Prepare the apt cache for saving
+      id: apt_close
+      if: ${{ !cancelled() && inputs.apt_cache == 'true' && steps.install.outcome != 'skipped' }}
+      shell: bash
+      env:
+        APT_DIR: ${{ steps.apt_key.outputs.dir }}
+        PREFIX: ${{ steps.apt_key.outputs.prefix }}
+        RESTORED: ${{ steps.apt_restore.outputs.cache-matched-key }}
+        OUTCOME: ${{ steps.install.outcome }}
+      run: |
+        set -euo pipefail
+        ./scripts/ci_apt_cache.sh close "${APT_DIR}" "${PREFIX}" "${RESTORED}" "${OUTCOME}" >> "${GITHUB_OUTPUT}"
+
+    - name: Save the apt cache
+      if: ${{ !cancelled() && steps.apt_close.outputs.key != '' }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.apt_key.outputs.dir }}
+        key: ${{ steps.apt_close.outputs.key }}

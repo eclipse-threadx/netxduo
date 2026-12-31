@@ -8,6 +8,7 @@
 /*                                                                         */
 /* SPDX-License-Identifier: MIT                                            */
 /***************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 /* PTP master selection test.  This test case validates,
    1. Event master will be triggered when different utc offset is announced.
@@ -200,7 +201,7 @@ UINT timeout_ticks;
     /* Create the PTP client instance */
     status = nx_ptp_client_create(&ptp_client, &ip_0, 0, &pool_0,
                                   2, ptp_stack, sizeof(ptp_stack),
-                                  nx_ptp_client_soft_clock_callback, NX_NULL);
+                                  _netx_ptp_stopped_clock_callback, NX_NULL);
     ASSERT_SUCCESS(status);
 
     for (i = 0; i < 3; i++)

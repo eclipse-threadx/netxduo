@@ -8,6 +8,7 @@
 /*                                                                         */
 /* SPDX-License-Identifier: MIT                                            */
 /***************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 /* PTP calibrate test.  This test case validates calibration of PTP client with different values. */
 
@@ -110,6 +111,15 @@ TEST_TIMESTAMP test_timestamps[] =
         {0x0, 0x5F97CD71, 0x2494b730},  /* DelayResponse */
         {0x0, 0x5F97CD71, 0x3b4d1760},  /* FollowUp_received */
         {0x0, 0x5F97CD72, 0x00000040},  /* DelayRequest */
+    },
+
+    /* offsetFromMaster is negative and its computation borrows a second */
+    {
+        {0x0, 0x0, 0x0},                /* Sync */
+        {0x0, 0x5F97CD71, 0x05F5E100},  /* FollowUp */
+        {0x0, 0x5F97CD71, 0x05F5E100},  /* DelayResponse */
+        {0x0, 0x5F97CD71, 0x29B92700},  /* FollowUp_received */
+        {0x0, 0x5F97CD71, 0x29B92700},  /* DelayRequest */
     },
 };
 
@@ -272,7 +282,7 @@ static UINT clock_callback(NX_PTP_CLIENT *client_ptr, UINT operation,
 #ifdef NX_ENABLE_INTERFACE_CAPABILITY
     return(_netx_ptp_clock_callback(client_ptr, operation, time_ptr, packet_ptr, callback_data));
 #else
-    return(nx_ptp_client_soft_clock_callback(client_ptr, operation, time_ptr, packet_ptr, callback_data));
+    return(_netx_ptp_stopped_clock_callback(client_ptr, operation, time_ptr, packet_ptr, callback_data));
 #endif
 }
 
