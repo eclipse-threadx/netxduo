@@ -873,6 +873,7 @@ set(ppp_test_cases
     ${SOURCE_DIR}/ppp_test/netx_ppp_PAP_bad_username_test.c
     ${SOURCE_DIR}/ppp_test/netx_ppp_pap_null_name_password_test.c
     ${SOURCE_DIR}/ppp_test/netx_ppp_LCP_invalid_packet_test.c
+    ${SOURCE_DIR}/ppp_test/netx_ppp_LCP_option_length_test.c
     ${SOURCE_DIR}/ppp_test/netx_ppp_IPCP_abnormal_packet_test.c
     ${SOURCE_DIR}/ppp_test/netx_ppp_IPCP_nak_test.c
     ${SOURCE_DIR}/ppp_test/netx_ppp_IPCP_dns_reject_test.c

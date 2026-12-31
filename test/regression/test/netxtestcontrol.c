@@ -784,6 +784,7 @@ void    netx_ppp_PAP_bad_password_test_application_define(void *);
 void    netx_ppp_PAP_bad_username_test_application_define(void *);
 void    netx_ppp_pap_null_name_password_test_application_define(void *);
 void    netx_ppp_LCP_invalid_packet_test_application_define(void *);
+void    netx_ppp_LCP_option_length_test_application_define(void *);
 void    netx_ppp_IPCP_abnormal_packet_test_application_define(void *);
 void    netx_ppp_IPCP_nak_test_application_define(void *);
 void    netx_ppp_IPCP_option_bounds_test_application_define(void *);
@@ -2073,6 +2074,7 @@ TEST_ENTRY  test_control_tests[] =
     {netx_ppp_request_dns_server_test_application_define, TEST_TIMEOUT_LOW},
     {netx_ppp_pap_null_name_password_test_application_define, TEST_TIMEOUT_LOW},
     {netx_ppp_LCP_invalid_packet_test_application_define, TEST_TIMEOUT_LOW},
+    {netx_ppp_LCP_option_length_test_application_define, TEST_TIMEOUT_LOW},
     {netx_ppp_IPCP_abnormal_packet_test_application_define, TEST_TIMEOUT_LOW},
     {netx_ppp_IPCP_nak_test_application_define, TEST_TIMEOUT_LOW},
     {netx_ppp_IPCP_option_bounds_test_application_define, TEST_TIMEOUT_LOW},

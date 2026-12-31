@@ -3471,6 +3471,12 @@ UCHAR   *option_data;
 
         case 1: 
 
+            /* The MRU option holds exactly two value bytes.  */
+            if (len != 4)
+            {
+                return(NX_PPP_BAD_PACKET);
+            }
+
             /* Maximum Receive Unit (MRU) option.  */
             ppp_ptr -> nx_ppp_mru =  (ULONG)((((USHORT) option_data[0]) << 8) | ((USHORT) option_data[1]));
     
@@ -3499,8 +3505,20 @@ UCHAR   *option_data;
         
             /* Authentication protocol selection.  */
 
+            /* The option must hold the protocol.  */
+            if (len < 4)
+            {
+                return(NX_PPP_BAD_PACKET);
+            }
+
             /* Pickup the authentication protocol.  */
             authentication_protocol =  (((UINT) option_data[0]) << 8) | ((UINT) option_data[1]);
+
+            /* A CHAP option must also hold the algorithm.  */
+            if ((authentication_protocol == NX_PPP_CHAP_PROTOCOL) && (len < 5))
+            {
+                return(NX_PPP_BAD_PACKET);
+            }
 
             /* Determine if the authentication protocol specified by the peer is PAP and we have a generate
                routine defined.  */
