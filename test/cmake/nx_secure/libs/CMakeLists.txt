@@ -1,3 +1,4 @@
+# Portions of this file were generated with AI assistance.
 cmake_minimum_required(VERSION 3.13 FATAL_ERROR)
 
 project(libs LANGUAGES C)
@@ -14,6 +15,10 @@ message(STATUS "Using toolchain file: ${CMAKE_TOOLCHAIN_FILE}.")
 get_filename_component(
   externals ${CMAKE_CURRENT_SOURCE_DIR}/../.. ABSOLUTE)
   add_subdirectory(${externals}/threadx threadx)
+# Keep each simulation on one CPU. Every simulated tick passes control between
+# threads, which is several times slower across CPUs, and tests that wait for
+# thousands of simulated seconds then come close to their time limit.
+target_compile_definitions(threadx PRIVATE _GNU_SOURCE TX_LINUX_MULTI_CORE)
 if(NOT DEFINED ENV{ENABLE_IDLE})
   target_compile_options(threadx PRIVATE -DTX_LINUX_NO_IDLE_ENABLE)
 endif()
