@@ -21,7 +21,7 @@ jobs:
       pull-requests: write
       pages: write
       id-token: write
-    uses: eclipse-threadx/threadx/.github/workflows/regression_template.yml@2a63ccf51c81c23a219aea32679b0a4f3c8bd2d9
+    uses: eclipse-threadx/threadx/.github/workflows/regression_template.yml@ba36f69506251572438d73e16acd10aa06db2ef7
     with:
       build_script: ./scripts/build_nxd.sh
       test_script: ./scripts/test_nxd.sh
@@ -44,7 +44,7 @@ jobs:
       pull-requests: write
       pages: write
       id-token: write
-    uses: eclipse-threadx/threadx/.github/workflows/regression_template.yml@2a63ccf51c81c23a219aea32679b0a4f3c8bd2d9
+    uses: eclipse-threadx/threadx/.github/workflows/regression_template.yml@ba36f69506251572438d73e16acd10aa06db2ef7
     with:
       build_script: ./scripts/build_web.sh
       test_script: ./scripts/test_web.sh
@@ -60,7 +60,7 @@ jobs:
       pull-requests: write
       pages: write
       id-token: write
-    uses: eclipse-threadx/threadx/.github/workflows/regression_template.yml@2a63ccf51c81c23a219aea32679b0a4f3c8bd2d9
+    uses: eclipse-threadx/threadx/.github/workflows/regression_template.yml@ba36f69506251572438d73e16acd10aa06db2ef7
     with:
       build_script: ./scripts/build_ptp.sh
       test_script: ./scripts/test_ptp.sh
@@ -76,7 +76,7 @@ jobs:
       pull-requests: write
       pages: write
       id-token: write
-    uses: eclipse-threadx/threadx/.github/workflows/regression_template.yml@2a63ccf51c81c23a219aea32679b0a4f3c8bd2d9
+    uses: eclipse-threadx/threadx/.github/workflows/regression_template.yml@ba36f69506251572438d73e16acd10aa06db2ef7
     with:
       build_script: ./scripts/build_mqtt.sh
       test_script: ./scripts/test_mqtt.sh
@@ -92,7 +92,7 @@ jobs:
       pull-requests: write
       pages: write
       id-token: write
-    uses: eclipse-threadx/threadx/.github/workflows/regression_template.yml@2a63ccf51c81c23a219aea32679b0a4f3c8bd2d9
+    uses: eclipse-threadx/threadx/.github/workflows/regression_template.yml@ba36f69506251572438d73e16acd10aa06db2ef7
     with:
       build_script: ./scripts/build_nxd64.sh
       test_script: ./scripts/test_nxd64.sh
@@ -108,7 +108,7 @@ jobs:
       pull-requests: write
       pages: write
       id-token: write
-    uses: eclipse-threadx/threadx/.github/workflows/regression_template.yml@2a63ccf51c81c23a219aea32679b0a4f3c8bd2d9
+    uses: eclipse-threadx/threadx/.github/workflows/regression_template.yml@ba36f69506251572438d73e16acd10aa06db2ef7
     with:
       build_script: ./scripts/build_nxd_fast.sh
       test_script: ./scripts/test_nxd_fast.sh
@@ -124,7 +124,7 @@ jobs:
       pull-requests: write
       pages: write
       id-token: write
-    uses: eclipse-threadx/threadx/.github/workflows/regression_template.yml@2a63ccf51c81c23a219aea32679b0a4f3c8bd2d9
+    uses: eclipse-threadx/threadx/.github/workflows/regression_template.yml@ba36f69506251572438d73e16acd10aa06db2ef7
     with:
       build_script: ./scripts/build_secure.sh
       test_script: ./scripts/test_secure.sh
@@ -140,7 +140,7 @@ jobs:
       pull-requests: write
       pages: write
       id-token: write
-    uses: eclipse-threadx/threadx/.github/workflows/regression_template.yml@2a63ccf51c81c23a219aea32679b0a4f3c8bd2d9
+    uses: eclipse-threadx/threadx/.github/workflows/regression_template.yml@ba36f69506251572438d73e16acd10aa06db2ef7
     with:
       build_script: ./scripts/build_crypto.sh
       test_script: ./scripts/test_crypto.sh
@@ -156,9 +156,12 @@ jobs:
       pull-requests: write
       pages: write
       id-token: write
-    uses: eclipse-threadx/threadx/.github/workflows/regression_template.yml@2a63ccf51c81c23a219aea32679b0a4f3c8bd2d9
+    uses: eclipse-threadx/threadx/.github/workflows/regression_template.yml@ba36f69506251572438d73e16acd10aa06db2ef7
     with:
       install_script: ./scripts/install_secure.sh
+      # This installer also downloads and builds, so it gets the same limit as in
+      # ci-dev.yml instead of the template's 15 minute default.
+      install_timeout_minutes: 25
       build_script: ./scripts/build_secure_interoperability.sh
       test_script: ./scripts/test_secure_interoperability.sh
       cmake_path: ./test/cmake/nx_secure_interoperability
@@ -173,7 +176,7 @@ jobs:
       pull-requests: write
       pages: write
       id-token: write
-    uses: eclipse-threadx/threadx/.github/workflows/regression_template.yml@2a63ccf51c81c23a219aea32679b0a4f3c8bd2d9
+    uses: eclipse-threadx/threadx/.github/workflows/regression_template.yml@ba36f69506251572438d73e16acd10aa06db2ef7
     with:
       install_script: ./scripts/install_mqtt.sh
       build_script: ./scripts/build_mqtt_interoperability.sh
@@ -198,7 +201,7 @@ jobs:
       pages: write
       id-token: write
     needs: [NetXDuo, Web, MQTT, NetXDuo64, NetXDuo_Fast, Secure, Crypto, Secure_Interoperability, MQTT_Interoperability]
-    uses: eclipse-threadx/threadx/.github/workflows/regression_template.yml@2a63ccf51c81c23a219aea32679b0a4f3c8bd2d9
+    uses: eclipse-threadx/threadx/.github/workflows/regression_template.yml@ba36f69506251572438d73e16acd10aa06db2ef7
     with:
       skip_test: true
       deploy_list: "NetXDuo Web MQTT NetXDuo64 NetXDuo_Fast Secure Crypto Secure_Interoperability MQTT_Interoperability"

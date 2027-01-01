@@ -8,6 +8,7 @@
 /*                                                                         */
 /* SPDX-License-Identifier: MIT                                            */
 /***************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 #ifndef TEST_UTILITY_H
 #define TEST_UTILITY_H
@@ -77,5 +78,8 @@ VOID _netx_ptp_network_driver(struct NX_IP_DRIVER_STRUCT *driver_req);
 UINT _netx_ptp_clock_callback(NX_PTP_CLIENT *client_ptr, UINT operation,
                               NX_PTP_TIME *time_ptr, NX_PACKET *packet_ptr,
                               VOID *callback_data);
+UINT _netx_ptp_stopped_clock_callback(NX_PTP_CLIENT *client_ptr, UINT operation,
+                                      NX_PTP_TIME *time_ptr, NX_PACKET *packet_ptr,
+                                      VOID *callback_data);
 
 #endif /* TEST_UTILITY_H */

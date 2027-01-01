@@ -8,6 +8,7 @@
 /*                                                                         */
 /* SPDX-License-Identifier: MIT                                            */
 /***************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 /* PTP two steps off test.  This test case validates two steps off procedure of PTP client synchronize. */
 
@@ -198,7 +199,7 @@ NX_PTP_TIME ts_diff = {1, 1, 1};
     /* Create the PTP client instance */
     status = nx_ptp_client_create(&ptp_client, &ip_0, 0, &pool_0,
                                   2, ptp_stack, sizeof(ptp_stack),
-                                  nx_ptp_client_soft_clock_callback, NX_NULL);
+                                  _netx_ptp_stopped_clock_callback, NX_NULL);
     ASSERT_SUCCESS(status);
 
     /* start the PTP client */
